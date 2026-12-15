@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { headPose } from "@keepmyeyes/blink-core";
 import { saveBlinkEvent } from "../lib/db";
 import { useBlinkTracker, type FrameInfo } from "../lib/useBlinkTracker";
@@ -15,17 +15,21 @@ export function CameraMonitor() {
   const { cameraEnabled, openBaseline, postureEnabled, continuousBlinkEnabled } = useAppStore(
     (s) => s.settings
   );
+  const bumpLiveBlink = useAppStore((s) => s.bumpLiveBlink);
+  const setMonitorStatus = useAppStore((s) => s.setMonitorStatus);
   const [hint, setHint] = useState<string | null>(null);
   const lastHintAt = useRef(0);
   const distanceWindow = useRef<number[]>([]);
 
-  // 只有持续眨眼检测开启时才落库；坐姿提醒不统计眨眼（职责解耦）
+  // 只有持续眨眼检测开启时才统计/落库；坐姿提醒不统计眨眼（职责解耦）。
+  // 先递增 store 计数让首页即时反映，落库异步进行，刷新/切页后从 IndexedDB 校准。
   const handleEvent = useCallback(
     (ev: Parameters<typeof saveBlinkEvent>[0]) => {
       if (!continuousBlinkEnabled) return;
+      bumpLiveBlink();
       void saveBlinkEvent(ev);
     },
-    [continuousBlinkEnabled]
+    [continuousBlinkEnabled, bumpLiveBlink]
   );
 
   const showHint = useCallback((msg: string) => {
@@ -62,7 +66,7 @@ export function CameraMonitor() {
     [postureEnabled, showHint]
   );
 
-  useBlinkTracker({
+  const tracker = useBlinkTracker({
     enabled: (continuousBlinkEnabled || postureEnabled) && cameraEnabled,
     source: "monitor",
     openBaseline,
@@ -70,6 +74,11 @@ export function CameraMonitor() {
     needPose: true,
     onFrame: handleFrame,
   });
+
+  // 把检测状态同步给首页：正在跑 / 摄像头不可用 / 尚未启动，用户一眼可见
+  useEffect(() => {
+    setMonitorStatus(tracker.status);
+  }, [tracker.status, setMonitorStatus]);
 
   if (!hint) return null;
   return (

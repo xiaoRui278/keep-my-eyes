@@ -6,3 +6,6 @@ dist/
 .openidea/
 *.local
 .DS_Store
+
+# AI 生成遗留物（无代码引用）
+vibe_images/

@@ -18,6 +18,9 @@ pub struct DndInfo {
 pub mod macos;
 #[cfg(target_os = "macos")]
 pub use macos::{list_running_apps, query_dnd};
+#[cfg(target_os = "macos")]
+#[path = "macos/floating.rs"]
+pub mod floating;
 
 #[cfg(target_os = "windows")]
 pub mod windows_impl;

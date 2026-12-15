@@ -203,6 +203,55 @@ fn hide_overlay(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+// ---- 悬浮轻提醒窗口：macOS 原生 NSPanel（贴顶 + 左右拖动 + 不抢焦点）----
+// 窗口行为全在 platform/macos/FloatingPanel.m；这里只转发命令。其他平台暂无实现。
+
+#[tauri::command]
+fn show_floating_window() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    platform::floating::show();
+    Ok(())
+}
+
+#[tauri::command]
+fn hide_floating_window() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    platform::floating::hide();
+    Ok(())
+}
+
+/// 提醒到达时展开浮窗并显示文案（浮窗开关关闭时前端不会调用）。
+#[tauri::command]
+fn pop_floating_window(title: String, detail: String) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    platform::floating::pop(&title, &detail);
+    Ok(())
+}
+
+/// 设置浮窗机器人状态：0 待机 / 1 检测中 / 2 提醒 / 3 休息。
+#[tauri::command]
+fn set_floating_state(state: i32) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    platform::floating::set_state(state);
+    Ok(())
+}
+
+/// 更新浮窗今日眨眼数（收起态右侧 + 展开态数据格）。
+#[tauri::command]
+fn set_floating_count(count: i32) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    platform::floating::set_count(count);
+    Ok(())
+}
+
+/// 更新浮窗展开态今日休息数。
+#[tauri::command]
+fn set_floating_rest_count(count: i32) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    platform::floating::set_rest_count(count);
+    Ok(())
+}
+
 /// 托盘倒计时文案（独立纯函数，避免状态借用混淆）
 fn tray_text(state: &ScheduleState) -> String {
     if state.overlay_open {
@@ -413,9 +462,19 @@ pub fn run() {
             is_dnd_active,
             list_running_apps,
             trigger_rest_now,
-            get_schedule_state
+            get_schedule_state,
+            show_floating_window,
+            hide_floating_window,
+            pop_floating_window,
+            set_floating_state,
+            set_floating_count,
+            set_floating_rest_count
         ])
         .setup(|app| {
+            // macOS：初始化原生浮窗 FFI（注册按钮回调 + 保存 AppHandle）
+            #[cfg(target_os = "macos")]
+            platform::floating::init(app.handle().clone());
+
             // 托盘：倒计时（只读项）+ 立即休息 + 暂停/恢复 + 退出
             let countdown = MenuItem::with_id(app, "countdown", "下次提醒中", false, None::<&str>)?;
             let rest_now = MenuItem::with_id(app, "rest-now", "立即休息", true, None::<&str>)?;

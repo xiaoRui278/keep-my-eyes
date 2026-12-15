@@ -30,11 +30,22 @@ export interface Settings {
   warmCompressEnabled: boolean;
   /** 热敷提醒间隔（分钟） */
   warmCompressIntervalMin: number;
+  /** 悬浮轻提醒（实验性）：可拖动的小浮窗，默认关闭 */
+  floatingEnabled: boolean;
 }
+
+export type MonitorStatus = "idle" | "starting" | "running" | "no-camera" | "error";
 
 interface AppState {
   settings: Settings;
   updateSettings: (patch: Partial<Settings>) => void;
+  /** 今日眨眼实时计数：检测事件直接递增，切页时从 IndexedDB 重新初始化，不持久化 */
+  liveBlinkCount: number;
+  setLiveBlinkCount: (n: number) => void;
+  bumpLiveBlink: () => void;
+  /** 常驻摄像头检测状态（首页展示，让用户知道检测是否真的在跑） */
+  monitorStatus: MonitorStatus;
+  setMonitorStatus: (v: MonitorStatus) => void;
   overlayOpen: boolean;
   setOverlayOpen: (v: boolean) => void;
   /** 下次提醒时间戳（Date.now 基准），null = 未排程 */
@@ -65,8 +76,14 @@ export const useAppStore = create<AppState>()(
         lowBlinkReminderEnabled: false,
         warmCompressEnabled: false,
         warmCompressIntervalMin: 120,
+        floatingEnabled: false,
       },
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+      liveBlinkCount: 0,
+      setLiveBlinkCount: (n) => set({ liveBlinkCount: n }),
+      bumpLiveBlink: () => set((s) => ({ liveBlinkCount: s.liveBlinkCount + 1 })),
+      monitorStatus: "idle",
+      setMonitorStatus: (v) => set({ monitorStatus: v }),
       overlayOpen: false,
       setOverlayOpen: (v) => set({ overlayOpen: v }),
       nextReminderAt: null,

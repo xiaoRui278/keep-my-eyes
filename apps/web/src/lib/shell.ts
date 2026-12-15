@@ -109,3 +109,59 @@ export async function shellOnScheduleChanged(
   const unlisten = await listen<ScheduleSnapshot>("schedule-changed", (e) => cb(e.payload));
   return unlisten;
 }
+
+/** 显示原生悬浮轻提醒窗口（macOS NSPanel；贴顶、可左右拖、不抢焦点） */
+export async function shellShowFloating(): Promise<void> {
+  if (!isDesktopShell()) return;
+  const { invoke } = await tauri();
+  await invoke("show_floating_window");
+}
+
+/** 隐藏原生悬浮轻提醒窗口 */
+export async function shellHideFloating(): Promise<void> {
+  if (!isDesktopShell()) return;
+  const { invoke } = await tauri();
+  await invoke("hide_floating_window");
+}
+
+/** 有提醒时展开原生浮窗并显示文案（无人查看后自动收起） */
+export async function shellPopFloating(title: string, detail: string): Promise<void> {
+  if (!isDesktopShell()) return;
+  const { invoke } = await tauri();
+  await invoke("pop_floating_window", { title, detail });
+}
+
+/** 设置浮窗机器人状态：0 待机 / 1 检测中 / 2 提醒 / 3 休息 */
+export async function shellSetFloatingState(state: 0 | 1 | 2 | 3): Promise<void> {
+  if (!isDesktopShell()) return;
+  const { invoke } = await tauri();
+  await invoke("set_floating_state", { state });
+}
+
+/** 更新浮窗今日眨眼数（收起态右侧 + 展开态数据格） */
+export async function shellSetFloatingCount(count: number): Promise<void> {
+  if (!isDesktopShell()) return;
+  const { invoke } = await tauri();
+  await invoke("set_floating_count", { count });
+}
+
+/** 更新浮窗展开态今日休息数 */
+export async function shellSetFloatingRestCount(count: number): Promise<void> {
+  if (!isDesktopShell()) return;
+  const { invoke } = await tauri();
+  await invoke("set_floating_rest_count", { count });
+}
+
+/** 订阅原生浮窗按钮事件：rest-now（立即休息）/ closed（关闭浮窗） */
+export async function shellOnFloatingEvent(
+  cb: (event: "rest-now" | "closed") => void
+): Promise<() => void> {
+  if (!isDesktopShell()) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  const offRest = await listen("floating-rest-now", () => cb("rest-now"));
+  const offClosed = await listen("floating-closed", () => cb("closed"));
+  return () => {
+    offRest();
+    offClosed();
+  };
+}

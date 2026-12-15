@@ -213,6 +213,17 @@ export function Settings() {
             control={<Toggle checked={autostart} onChange={toggleAutostart} />}
           />
           <SettingRow
+            icon="sparkles"
+            title="悬浮轻提醒（实验）"
+            desc="桌面上可自由拖动的小浮窗，显示眨眼与休息提醒。不抢焦点、位置自动记住，不依赖刘海屏"
+            control={
+              <Toggle
+                checked={settings.floatingEnabled}
+                onChange={(v) => updateSettings({ floatingEnabled: v })}
+              />
+            }
+          />
+          <SettingRow
             icon="monitor"
             title="遮罩弹出屏幕"
             desc="多显示器时选择提醒遮罩弹出在哪"

@@ -7,7 +7,7 @@ import { Today } from "./pages/Today";
 import { Trainings } from "./pages/Trainings";
 import { Stats } from "./pages/Stats";
 import { Settings } from "./pages/Settings";
-import { saveDndRecord } from "./lib/db";
+import { getAllRestSessions, saveDndRecord } from "./lib/db";
 import { notify } from "./lib/notify";
 import { useLowBlinkReminder } from "./lib/useLowBlinkReminder";
 import { CameraMonitor } from "./components/CameraMonitor";
@@ -15,11 +15,17 @@ import { Icon, type IconName } from "./components/Icon";
 import {
   isDesktopShell,
   shellGetSchedule,
+  shellHideFloating,
+  shellOnFloatingEvent,
   shellOnScheduleChanged,
   shellOverlayDone,
+  shellShowFloating,
   shellSetDndConfig,
   shellSetInterval,
   shellSetRemindersEnabled,
+  shellSetFloatingState,
+  shellSetFloatingCount,
+  shellSetFloatingRestCount,
   shellTriggerRestNow,
 } from "./lib/shell";
 import { useAppStore } from "./store";
@@ -132,6 +138,50 @@ function MainApp() {
     if (!desktop) return;
     void shellSetDndConfig(settings.dndEnabled, settings.whitelist, settings.overlayScreens);
   }, [desktop, settings.dndEnabled, settings.whitelist, settings.overlayScreens]);
+
+  // 悬浮轻提醒开关（实验性）：打开显示原生浮窗，关闭隐藏
+  useEffect(() => {
+    if (!desktop) return;
+    if (settings.floatingEnabled) void shellShowFloating();
+    else void shellHideFloating();
+  }, [desktop, settings.floatingEnabled]);
+
+  // 浮窗机器人状态：休息中 > 提醒 > 检测中 > 待机。
+  // 提醒态由原生 pop 自己设置并在 6 秒后回落，这里只负责常态三态。
+  const monitorStatus = useAppStore((s) => s.monitorStatus);
+  useEffect(() => {
+    if (!desktop || !settings.floatingEnabled) return;
+    if (overlayOpen) {
+      void shellSetFloatingState(3); // 休息：闭眼打盹
+    } else if (monitorStatus === "running") {
+      void shellSetFloatingState(1); // 检测中：呼吸摆天线
+    } else {
+      void shellSetFloatingState(0); // 待机：慢眨眼
+    }
+  }, [desktop, settings.floatingEnabled, overlayOpen, monitorStatus]);
+
+  // 浮窗数据格：今日实时眨眼数 + 今日休息数（休息落库后 dataVersion 递增触发刷新）
+  const liveBlinkCount = useAppStore((s) => s.liveBlinkCount);
+  useEffect(() => {
+    if (!desktop || !settings.floatingEnabled) return;
+    void shellSetFloatingCount(liveBlinkCount);
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    void getAllRestSessions().then((rests) =>
+      shellSetFloatingRestCount(rests.filter((r) => r.timestamp >= start.getTime()).length)
+    );
+  }, [desktop, settings.floatingEnabled, liveBlinkCount, dataVersion]);
+
+  // 原生浮窗按钮：「立即休息」走与首页同一入口；「关闭」同步关掉设置开关
+  useEffect(() => {
+    if (!desktop) return;
+    let off: (() => void) | null = null;
+    void shellOnFloatingEvent((event) => {
+      if (event === "rest-now") void shellTriggerRestNow();
+      else useAppStore.getState().updateSettings({ floatingEnabled: false });
+    }).then((fn) => (off = fn));
+    return () => off?.();
+  }, [desktop]);
 
   // Rust 权威跳过计数 → 主窗口 UI（长按确认阈值判断用）
   useEffect(() => {

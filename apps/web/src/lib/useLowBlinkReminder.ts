@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useAppStore } from "../store";
 import { getAllBlinkEvents } from "./db";
 import { notify } from "./notify";
-import { shellIsDndActive } from "./shell";
+import { shellIsDndActive, shellPopFloating } from "./shell";
 import {
   canRemind,
   clearDetectionStart,
@@ -28,6 +28,7 @@ export function useLowBlinkReminder({
   const lowBlinkReminderEnabled = useAppStore((s) => s.settings.lowBlinkReminderEnabled);
   const continuousBlinkEnabled = useAppStore((s) => s.settings.continuousBlinkEnabled);
   const cameraEnabled = useAppStore((s) => s.settings.cameraEnabled);
+  const floatingEnabled = useAppStore((s) => s.settings.floatingEnabled);
   const overlayOpen = useAppStore((s) => s.overlayOpen);
 
   const detecting = continuousBlinkEnabled && cameraEnabled;
@@ -55,10 +56,18 @@ export function useLowBlinkReminder({
         if (!verdict.eligible || !verdict.low || verdict.rate == null) return;
 
         recordReminded(Date.now());
-        await notify(
-          "该眨眨眼了",
-          `最近 10 分钟约 ${Math.round(verdict.rate)} 次/分（放松时约 15）。试试完整眨眼：轻闭 2 秒 → 再闭 2 秒 → 紧闭 2 秒。`
-        );
+        if (floatingEnabled) {
+          // 浮窗开着时用它展开提醒（更柔和），避免系统通知双重打扰。
+          await shellPopFloating(
+            "该眨眼了",
+            `最近约 ${Math.round(verdict.rate)} 次/分 · 试试 2-2-2`
+          );
+        } else {
+          await notify(
+            "该眨眨眼了",
+            `最近 10 分钟约 ${Math.round(verdict.rate)} 次/分（放松时约 15）。试试完整眨眼：轻闭 2 秒 → 再闭 2 秒 → 紧闭 2 秒。`
+          );
+        }
       } catch {
         // 通知失败不影响主流程
       }
@@ -67,5 +76,5 @@ export function useLowBlinkReminder({
     // 启动后先不立即打扰：等一个检查周期，让判定窗口/节流状态就绪
     const timer = setInterval(() => void check(), CHECK_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [lowBlinkReminderEnabled, detecting, overlayOpen, runningTraining]);
+  }, [lowBlinkReminderEnabled, detecting, floatingEnabled, overlayOpen, runningTraining]);
 }

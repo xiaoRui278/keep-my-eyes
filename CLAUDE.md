@@ -4,9 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 项目现状
 
-**仅 PRD，无代码**（2026-12-14）。`PRD.md` v0.3 是唯一事实来源：跨平台护眼应用（摄像头眨眼检测 + 20-20-20 提醒 + 护眼训练）。Windows/macOS 必须支持，Android/iOS 条件支持。定位是**用眼习惯提醒工具，不是医疗器械**。
+**桌面端已实现并开源**（2026-12-15）。`PRD.md` v0.3 仍是产品意图与约束的事实来源：跨平台护眼应用（摄像头眨眼检测 + 20-20-20 提醒 + 护眼训练），定位是**用眼习惯提醒工具，不是医疗器械**。
 
-无构建/测试命令——代码落地后本节随首个迭代补充。建议技术栈与目录结构以 PRD 第 4、10 节为准。
+当前已落地：`apps/web`（React 核心）+ `apps/desktop/src-tauri`（Tauri 2 桌面端）+ `packages/blink-core` / `training-core`（共享算法）。Windows / macOS 桌面端可用，移动端尚未实现。
+
+常用命令（根目录）：`pnpm dev` / `pnpm typecheck` / `pnpm build` / `pnpm test`。具体技术栈与目录结构上 `README.md` 第「技术栈」「项目结构」节更准确；本节下方 PRD 约束仍须遵循。
 
 ## 架构（PRD 已定，实现须遵循）
 

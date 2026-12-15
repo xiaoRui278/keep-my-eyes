@@ -24,6 +24,8 @@ export interface Settings {
   postureEnabled: boolean;
   /** 持续眨眼检测：主窗口常驻摄像头统计日常眨眼（默认关，独立于坐姿检测） */
   continuousBlinkEnabled: boolean;
+  /** 眨眼不足提醒：持续检测下频率偏低时柔和提醒做完整眨眼（默认关） */
+  lowBlinkReminderEnabled: boolean;
   /** 习惯提醒：热敷提醒开关 */
   warmCompressEnabled: boolean;
   /** 热敷提醒间隔（分钟） */
@@ -60,6 +62,7 @@ export const useAppStore = create<AppState>()(
         extendedTrainingEnabled: false,
         postureEnabled: false,
         continuousBlinkEnabled: false,
+        lowBlinkReminderEnabled: false,
         warmCompressEnabled: false,
         warmCompressIntervalMin: 120,
       },

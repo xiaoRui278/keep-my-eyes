@@ -317,6 +317,23 @@ fn list_running_apps() -> Vec<String> {
     platform::list_running_apps()
 }
 
+/// 查询当前是否处于免打扰状态（供眨眼不足提醒等系统通知遵守同一规则）
+#[tauri::command]
+fn is_dnd_active(state: State<'_, Mutex<ScheduleState>>) -> Result<bool, String> {
+    let s = state.lock().map_err(|e| e.to_string())?;
+    if !s.dnd_enabled {
+        return Ok(false);
+    }
+    let info = platform::query_dnd();
+    Ok(info.fullscreen
+        || info.mic_in_use
+        || info.idle_seconds > 300
+        || (!info.foreground_app.is_empty()
+            && s.whitelist
+                .iter()
+                .any(|w| info.foreground_app.contains(w.as_str()))))
+}
+
 /// 智能免打扰开关 + 前台应用白名单
 #[tauri::command]
 fn set_dnd_config(
@@ -393,6 +410,7 @@ pub fn run() {
             set_reminders_enabled,
             set_overlay_screens,
             set_dnd_config,
+            is_dnd_active,
             list_running_apps,
             trigger_rest_now,
             get_schedule_state

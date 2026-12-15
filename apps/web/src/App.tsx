@@ -9,6 +9,7 @@ import { Stats } from "./pages/Stats";
 import { Settings } from "./pages/Settings";
 import { saveDndRecord } from "./lib/db";
 import { notify } from "./lib/notify";
+import { useLowBlinkReminder } from "./lib/useLowBlinkReminder";
 import { CameraMonitor } from "./components/CameraMonitor";
 import { Icon, type IconName } from "./components/Icon";
 import {
@@ -79,6 +80,9 @@ function MainApp() {
   const [desktop] = useState(() => isDesktopShell());
   // 休息落库后触发统计页/首页重读（桌面遮罩是独立窗口，主窗口需要被动刷新）
   const [dataVersion, setDataVersion] = useState(0);
+
+  // 眨眼不足提醒：持续检测下频率偏低时引导完整眨眼（内部做门控与节流）
+  useLowBlinkReminder({ runningTraining: runningTraining != null });
 
   useEffect(() => {
     const refresh = () => setDataVersion((v) => v + 1);

@@ -52,6 +52,17 @@ export async function shellTriggerRestNow(): Promise<void> {
   await invoke("trigger_rest_now");
 }
 
+/** 当前是否处于免打扰状态（桌面模式查 Rust 系统状态；Web 模式恒 false） */
+export async function shellIsDndActive(): Promise<boolean> {
+  if (!isDesktopShell()) return false;
+  const { invoke } = await tauri();
+  try {
+    return await invoke<boolean>("is_dnd_active");
+  } catch {
+    return false;
+  }
+}
+
 /** 列出当前运行中的应用名（小写、去重），供设置页白名单点选；Web 模式返回空 */
 export async function shellListRunningApps(): Promise<string[]> {
   if (!isDesktopShell()) return [];

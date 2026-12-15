@@ -10,6 +10,12 @@ import {
 import { Card, Chip, SectionTitle } from "../components/ui";
 import { Icon } from "../components/Icon";
 import { TRAINING_V1, TRAINING_EXTENDED } from "@keepmyeyes/training-core";
+import {
+  evaluateLowBlink,
+  getDetectionStart,
+  LOW_BLINK_THRESHOLD_PER_MIN,
+  LOW_BLINK_WINDOW_MS,
+} from "../lib/lowBlink";
 
 // 来源标签是数据来源的名词，不是状态；用「训练中」会让人误以为训练还在进行
 const SOURCE_LABEL: Record<BlinkSource, string> = {
@@ -24,6 +30,12 @@ export function Stats({ dataVersion = 0 }: { dataVersion?: number }) {
   const [trainings, setTrainings] = useState<any[]>([]);
   const [dndRecords, setDndRecords] = useState<any[]>([]);
   const [restSessions, setRestSessions] = useState<any[]>([]);
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     getAllBlinkEvents().then(setBlinkEvents);
@@ -128,6 +140,19 @@ export function Stats({ dataVersion = 0 }: { dataVersion?: number }) {
 
   const totalToday = today.length;
 
+  // 近 10 分钟眨眼频率判定（与提醒用同一口径）
+  const blinkVerdict = useMemo(
+    () => evaluateLowBlink(blinkEvents, now, getDetectionStart()),
+    [blinkEvents, now]
+  );
+  const recentMonitor = useMemo(() => {
+    const from = now - LOW_BLINK_WINDOW_MS;
+    return blinkEvents.filter(
+      (e) => e.source === "monitor" && e.timestamp >= from && e.timestamp <= now
+    );
+  }, [blinkEvents, now]);
+  const recentTally = tallyBlinks(recentMonitor);
+
   return (
     <div className="space-y-5">
       {/* 顶部数字卡：休息次数为主指标（落库可靠），眨眼仅在有数据时展示 */}
@@ -182,6 +207,56 @@ export function Stats({ dataVersion = 0 }: { dataVersion?: number }) {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+      </Card>
+
+      <Card>
+        <SectionTitle
+          icon="activity"
+          aside={
+            blinkVerdict.eligible ? (
+              <Chip>{blinkVerdict.low ? "偏低" : "正常"}</Chip>
+            ) : undefined
+          }
+        >近 10 分钟眨眼频率</SectionTitle>
+        {!blinkVerdict.eligible ? (
+          <EmptyHint
+            icon="eye"
+            text={
+              blinkVerdict.reason === "warming-up"
+                ? "持续眨眼检测需开启满 10 分钟，才会计算频率并给出判定。"
+                : "开启「持续眨眼检测」后，这里会显示近 10 分钟的频率与完整率。"
+            }
+          />
+        ) : (
+          <div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="rounded-2xl border border-line bg-panel2 p-4">
+                <div className="text-3xl font-semibold tabular-nums leading-none">
+                  {blinkVerdict.rate?.toFixed(1) ?? "—"}
+                </div>
+                <div className="mt-2 text-xs text-muted">次 / 分钟</div>
+              </div>
+              <div className="rounded-2xl border border-line bg-panel2 p-4">
+                <div className="text-3xl font-semibold tabular-nums leading-none">
+                  {recentMonitor.length > 0 ? Math.round(recentTally.completeRatio * 100) : "—"}
+                  {recentMonitor.length > 0 && <span className="ml-0.5 text-lg text-muted">%</span>}
+                </div>
+                <div className="mt-2 text-xs text-muted">完整眨眼占比</div>
+              </div>
+              <div className="rounded-2xl border border-line bg-panel2 p-4">
+                <div className="text-3xl font-semibold tabular-nums leading-none">
+                  {LOW_BLINK_THRESHOLD_PER_MIN}
+                </div>
+                <div className="mt-2 text-xs text-muted">提醒线 / 分</div>
+              </div>
+            </div>
+            <p className="mt-3 text-[11px] leading-relaxed text-muted">
+              {blinkVerdict.low
+                ? "低于提醒线。比起次数，更要练「完整眨眼」：轻闭 2 秒 → 再闭 2 秒 → 紧闭 2 秒。"
+                : "放松时约 15 次/分，专注屏幕时 5–7 次/分较常见。频率只是参考，眨得完整更重要。"}
+            </p>
           </div>
         )}
       </Card>

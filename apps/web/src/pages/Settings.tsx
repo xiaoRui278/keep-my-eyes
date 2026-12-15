@@ -130,6 +130,18 @@ export function Settings() {
           }
         />
         <SettingRow
+          icon="bell"
+          title="眨眼不足提醒"
+          desc="持续检测满 10 分钟后，若近 10 分钟低于 8 次/分，柔和提醒做完整眨眼（轻闭→再闭→紧闭各 2 秒）。45 分钟间隔、每天最多 4 次，并遵守免打扰。"
+          control={
+            <Toggle
+              checked={settings.lowBlinkReminderEnabled}
+              disabled={!settings.continuousBlinkEnabled || !settings.cameraEnabled}
+              onChange={(v) => updateSettings({ lowBlinkReminderEnabled: v })}
+            />
+          }
+        />
+        <SettingRow
           icon="target"
           title="开眼基线标定"
           desc={`当前基线 ${settings.openBaseline.toFixed(3)}，睁眼注视屏幕 1 秒采集中位数，标定后判定更准。`}

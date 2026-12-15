@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "paths": {
+      "@keepmyeyes/blink-core": ["../../packages/blink-core/src/index.ts"],
+      "@keepmyeyes/training-core": ["../../packages/training-core/src/index.ts"]
+    }
+  },
+  "include": ["src"]
+}

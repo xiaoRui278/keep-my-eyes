@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSCameraUsageDescription</key>
+	<string>护眼之伴需要使用摄像头检测眨眼质量，引导完整眨眼训练。视频帧仅在本地处理，不上传、不保存。</string>
+</dict>
+</plist>

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>迭代0 · 眨眼检测技术验证 demo</title>
+<style>
+  :root {
+    --bg: #0f1117; --panel: #1a1d27; --panel2: #222633;
+    --text: #e8eaf0; --muted: #8a90a3;
+    --accent: #4f8cff; --ok: #34c77b; --warn: #f0a13a; --bad: #e5566d;
+    --border: #2c3140;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, "PingFang SC", sans-serif; padding: 16px; }
+  h1 { font-size: 18px; margin-bottom: 4px; }
+  .sub { color: var(--muted); font-size: 12px; margin-bottom: 14px; }
+  .layout { display: grid; grid-template-columns: minmax(420px, 1fr) 400px; gap: 14px; align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .panel h2 { font-size: 13px; color: var(--muted); margin-bottom: 8px; font-weight: 600; }
+  .video-wrap { position: relative; background: #000; border-radius: 8px; overflow: hidden; }
+  video { width: 100%; display: block; transform: scaleX(-1); }
+  canvas.overlay { position: absolute; inset: 0; width: 100%; height: 100%; transform: scaleX(-1); }
+  .status-bar { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .chip { background: var(--panel2); border-radius: 6px; padding: 4px 10px; font-size: 12px; }
+  .chip b { font-variant-numeric: tabular-nums; }
+  .verdict { font-size: 15px; font-weight: 700; padding: 4px 12px; border-radius: 6px; }
+  .v-none { background: var(--panel2); color: var(--muted); }
+  .v-open { background: rgba(52,199,123,.15); color: var(--ok); }
+  .v-closing { background: rgba(240,161,58,.15); color: var(--warn); }
+  .v-complete { background: rgba(52,199,123,.25); color: var(--ok); }
+  .v-incomplete { background: rgba(229,86,109,.2); color: var(--bad); }
+  canvas.chart { width: 100%; height: 140px; display: block; background: var(--panel2); border-radius: 6px; }
+  .ctl { margin: 10px 0; }
+  .ctl label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  .ctl label b { color: var(--text); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  button { background: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 8px 16px; font-size: 13px; cursor: pointer; font-weight: 600; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.ghost { background: var(--panel2); color: var(--text); border: 1px solid var(--border); }
+  .btn-row { display: flex; gap: 8px; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+  td { padding: 4px 6px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  .tag { padding: 1px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .t-complete { background: rgba(52,199,123,.2); color: var(--ok); }
+  .t-incomplete { background: rgba(229,86,109,.2); color: var(--bad); }
+  .t-long { background: rgba(79,140,255,.2); color: var(--accent); }
+  #err { color: var(--bad); font-size: 13px; white-space: pre-wrap; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<h1>迭代 0 · 眨眼检测技术验证</h1>
+<div class="sub">MediaPipe Face Landmarker (JS/WASM) · 全部本地处理，帧不上传 · 标定阈值用</div>
+<div id="err"></div>
+
+<div class="layout">
+  <div>
+    <div class="panel">
+      <div class="video-wrap">
+        <video id="video" autoplay muted playsinline></video>
+        <canvas id="overlay" class="overlay"></canvas>
+      </div>
+      <div class="status-bar">
+        <span class="chip">EAR <b id="ear">–</b></span>
+        <span class="chip">开眼基线 <b id="base">–</b></span>
+        <span class="chip">openness <b id="openness">–</b></span>
+        <span class="chip">闭眼时长 <b id="dur">0</b>ms</span>
+        <span id="verdict" class="verdict v-none">待摄像头</span>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:14px">
+      <h2>EAR / openness 实时曲线（近 15s）</h2>
+      <canvas id="chart" class="chart" width="800" height="140"></canvas>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2>标定与阈值</h2>
+      <div class="btn-row">
+        <button id="calib">开眼基线标定（1s）</button>
+        <button id="reset" class="ghost">清空记录</button>
+      </div>
+      <div class="ctl">
+        <label>闭眼判定阈值（EAR / 基线）<b id="vClose"></b></label>
+        <input id="sClose" type="range" min="20" max="70" value="45">
+      </div>
+      <div class="ctl">
+        <label>睁眼恢复阈值（EAR / 基线）<b id="vOpen"></b></label>
+        <input id="sOpen" type="range" min="45" max="85" value="60">
+      </div>
+      <div class="ctl">
+        <label>最短闭眼时长 ms<b id="vMin"></b></label>
+        <input id="sMin" type="range" min="50" max="300" value="100">
+      </div>
+      <div class="ctl">
+        <label>完整眨眼覆盖比例<b id="vCov"></b></label>
+        <input id="sCov" type="range" min="50" max="95" value="75">
+      </div>
+      <div class="note">判定口径：闭眼期最低 openness → 覆盖比例 = 1 − 最低EAR/基线。覆盖率达标且时长达标 = complete；否则 incomplete。时长 ≥ 1s 额外标注 long（训练用）。</div>
+    </div>
+
+    <div class="panel" style="margin-top:14px">
+      <h2>统计</h2>
+      <div class="status-bar">
+        <span class="chip">总眨眼 <b id="nTotal">0</b></span>
+        <span class="chip">完整 <b id="nComplete">0</b></span>
+        <span class="chip">不完整 <b id="nIncomplete">0</b></span>
+        <span class="chip">频率 <b id="rate">–</b>/min</span>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:14px">
+      <h2>眨眼事件记录（最近 50 条）</h2>
+      <table>
+        <thead><tr><th>时间</th><th>时长ms</th><th>覆盖</th><th>类型</th></tr></thead>
+        <tbody id="log"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const errBox = $('err');
+
+// ---------- 眼部关键点（MediaPipe FaceMesh 478 点编号） ----------
+// 左眼：外角33 内角133，垂直对 (159,145)(160,144)(158,153)
+// 右眼：内角362 外角263，垂直对 (386,374)(385,380)(387,373)
+const EYE_PAIRS = [
+  { h: [33, 133], v: [[159,145],[160,144],[158,153]] },   // left
+  { h: [362, 263], v: [[386,374],[385,380],[387,373]] },  // right
+];
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function earOfEye(lm, eye) {
+  const w = dist(lm[eye.h[0]], lm[eye.h[1]]);
+  if (w < 1e-6) return 0;
+  const h = eye.v.reduce((s, [u, d]) => s + dist(lm[u], lm[d]), 0) / eye.v.length;
+  return h / w;
+}
+
+// ---------- 状态 ----------
+const cfg = { close: .45, open: .60, minMs: 100, covRatio: .75 };
+let openBase = 0;              // 标定得到的开眼 EAR 基线
+let eyeState = 'open';         // open | closed
+let closeStart = 0, troughEar = 1;
+let stats = { total: 0, complete: 0, incomplete: 0, sessionStart: 0 };
+const history = [];            // {t, ear, openness}
+let landmarker = null, lastVideoTime = -1;
+
+// ---------- UI 绑定 ----------
+function bindSlider(id, labelId, key, fmt) {
+  const s = $(id), l = $(labelId);
+  const upd = () => { cfg[key] = s.value / 100; l.textContent = fmt(cfg[key]); };
+  s.addEventListener('input', upd); upd();
+}
+bindSlider('sClose', 'vClose', 'close', v => v.toFixed(2));
+bindSlider('sOpen',  'vOpen',  'open',  v => v.toFixed(2));
+$('sMin').addEventListener('input', e => { cfg.minMs = +e.target.value; $('vMin').textContent = e.target.value; });
+$('vMin').textContent = cfg.minMs;
+$('sCov').addEventListener('input', e => { cfg.covRatio = e.target.value / 100; $('vCov').textContent = e.target.value + '%'; });
+$('vCov').textContent = (cfg.covRatio * 100) + '%';
+
+$('calib').addEventListener('click', async () => {
+  const btn = $('calib');
+  btn.disabled = true; btn.textContent = '睁眼注视屏幕…';
+  const samples = [];
+  const t0 = performance.now();
+  while (performance.now() - t0 < 1000 && landmarker) {
+    if (video.currentTime !== lastVideoTime) {
+      const res = landmarker.detectForVideo(video, performance.now());
+      if (res.faceLandmarks?.length) {
+        const lm = res.faceLandmarks[0];
+        samples.push((earOfEye(lm, EYE_PAIRS[0]) + earOfEye(lm, EYE_PAIRS[1])) / 2);
+      }
+      lastVideoTime = video.currentTime;
+    }
+    await new Promise(r => requestAnimationFrame(r));
+  }
+  if (samples.length) {
+    samples.sort((a, b) => a - b);
+    openBase = samples[Math.floor(samples.length / 2)]; // 中位数抗眨眼干扰
+    $('base').textContent = openBase.toFixed(3);
+  }
+  btn.disabled = false; btn.textContent = '开眼基线标定（1s）';
+});
+
+$('reset').addEventListener('click', () => {
+  stats = { total: 0, complete: 0, incomplete: 0, sessionStart: performance.now() };
+  $('log').innerHTML = ''; updStats();
+});
+
+// ---------- 眨眼判定 ----------
+function onFrame(ear) {
+  const now = performance.now();
+  if (!stats.sessionStart) stats.sessionStart = now;
+  const openEar = openBase || 0.30; // 未标定时给经验默认
+  const openness = Math.max(0, Math.min(1.2, ear / openEar));
+
+  history.push({ t: now, ear, openness });
+  while (history.length && now - history[0].t > 15000) history.shift();
+  drawChart();
+
+  $('ear').textContent = ear.toFixed(3);
+  $('openness').textContent = Math.round(openness * 100) + '%';
+
+  const v = $('verdict');
+  if (eyeState === 'open') {
+    if (ear < cfg.close * openEar) {
+      eyeState = 'closed'; closeStart = now; troughEar = ear;
+      v.className = 'verdict v-closing'; v.textContent = '闭眼中…';
+    } else {
+      v.className = 'verdict v-open'; v.textContent = '睁眼';
+    }
+  } else {
+    troughEar = Math.min(troughEar, ear);
+    $('dur').textContent = Math.round(now - closeStart);
+    if (ear > cfg.open * openEar) {
+      const dur = now - closeStart;
+      const coverage = 1 - troughEar / openEar;
+      finishBlink(dur, coverage, now);   // 先记事件，再回 open
+      eyeState = 'open';
+      $('dur').textContent = 0;
+      v.className = 'verdict v-open'; v.textContent = '睁眼';
+    }
+  }
+}
+
+function finishBlink(durMs, coverage, now) {
+  const covOk = coverage >= cfg.covRatio;
+  const durOk = durMs >= cfg.minMs;
+  const type = (covOk && durOk) ? 'complete' : 'incomplete';
+  const isLong = durMs >= 1000;
+  stats.total++;
+  type === 'complete' ? stats.complete++ : stats.incomplete++;
+  updStats();
+
+  const t = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  const cls = isLong ? 't-long' : `t-${type}`;
+  const label = isLong ? `complete+long ${Math.round(durMs / 100) / 10}s` : type;
+  const row = `<tr><td>${t}</td><td>${Math.round(durMs)}</td><td>${Math.round(coverage * 100)}%</td>
+    <td><span class="tag ${cls}">${label}</span></td></tr>`;
+  $('log').insertAdjacentHTML('afterbegin', row);
+  while ($('log').children.length > 50) $('log').lastElementChild.remove();
+}
+
+function updStats() {
+  $('nTotal').textContent = stats.total;
+  $('nComplete').textContent = stats.complete;
+  $('nIncomplete').textContent = stats.incomplete;
+  const mins = (performance.now() - stats.sessionStart) / 60000;
+  $('rate').textContent = mins > 0.2 && stats.sessionStart ? (stats.total / mins).toFixed(1) : '–';
+}
+setInterval(updStats, 2000);
+
+// ---------- 曲线 ----------
+function drawChart() {
+  const c = $('chart'), ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  const openEar = openBase || 0.30;
+  // 参考线：闭眼阈值 / 睁眼阈值（换算成绝对 EAR 画）
+  const ref = (v, color, label) => {
+    const y = c.height - (v / (openEar * 1.2)) * c.height;
+    ctx.strokeStyle = color; ctx.setLineDash([4, 4]); ctx.beginPath();
+    ctx.moveTo(0, y); ctx.lineTo(c.width, y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = color; ctx.font = '10px sans-serif'; ctx.fillText(label, 4, y - 3);
+  };
+  ref(cfg.close * openEar, '#f0a13a', 'close');
+  ref(cfg.open * openEar, '#34c77b', 'open');
+  const n = history.length, span = c.width / Math.max(n, 1);
+  ctx.strokeStyle = '#4f8cff'; ctx.lineWidth = 1.5; ctx.beginPath();
+  history.forEach((p, i) => {
+    const y = c.height - (p.ear / (openEar * 1.2)) * c.height;
+    i === 0 ? ctx.moveTo(0, y) : ctx.lineTo(i * span, y);
+  });
+  ctx.stroke();
+}
+
+// ---------- 叠加层：画眼部关键点 ----------
+function drawOverlay(lm) {
+  const c = $('overlay'), ctx = c.getContext('2d');
+  c.width = video.videoWidth; c.height = video.videoHeight;
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.fillStyle = 'rgba(79,140,255,.9)';
+  for (const eye of EYE_PAIRS) {
+    for (const [u, d] of eye.v) for (const i of [u, d]) {
+      ctx.beginPath();
+      ctx.arc(lm[i].x * c.width, lm[i].y * c.height, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+
+// ---------- 主循环 ----------
+const video = $('video');
+async function main() {
+  const { FaceLandmarker, FilesetResolver } = await import('./vendor/tasks-vision.mjs');
+  const fileset = await FilesetResolver.forVisionTasks('./wasm');
+  landmarker = await FaceLandmarker.createFromOptions(fileset, {
+    baseOptions: { modelAssetPath: './models/face_landmarker.task', delegate: 'GPU' },
+    runningMode: 'VIDEO', numFaces: 1,
+  });
+
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { width: 640, height: 480, facingMode: 'user' }, audio: false,
+  });
+  video.srcObject = stream;
+  await video.play();
+
+  const loop = () => {
+    if (video.currentTime !== lastVideoTime) {
+      lastVideoTime = video.currentTime;
+      const res = landmarker.detectForVideo(video, performance.now());
+      if (res.faceLandmarks?.length) {
+        const lm = res.faceLandmarks[0];
+        const ear = (earOfEye(lm, EYE_PAIRS[0]) + earOfEye(lm, EYE_PAIRS[1])) / 2;
+        drawOverlay(lm);
+        onFrame(ear);
+      } else {
+        const v = $('verdict');
+        v.className = 'verdict v-none'; v.textContent = '未检测到人脸';
+      }
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+main().catch(e => {
+  errBox.textContent = '初始化失败：' + (e?.message || e) +
+    '\n提示：需通过 http://localhost 访问（file:// 打开拿不到摄像头）；首次需允许摄像头权限。';
+  console.error(e);
+});
+</script>
+</body>
+</html>

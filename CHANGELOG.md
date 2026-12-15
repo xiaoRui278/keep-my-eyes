@@ -1,16 +1,12 @@
 # 更新日志
 
-本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式，版本号遵循语义化版本（SemVer）。
+本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式。项目仍在开发中，尚未发布正式版本；当前所有改动都记录在「未发布」下。
 
 ## [未发布]
 
 ### 计划中
 
 - 移动端短时训练（PRD 中的 P2 目标，尚未实现）
-
-## [0.1.0] - 2026-12-15
-
-首个公开版本。桌面端（Windows / macOS）与 Web 版可用，以 MIT 许可开源。
 
 ### 新增
 
@@ -40,5 +36,3 @@
 - 眨眼核心 `packages/blink-core` 含 19 项单测，新增灵敏度预设与运行时配置热更新。
 - 低频判定 `lib/lowBlink.ts` 为纯函数模块，13 项边界用例覆盖观察期、阈值、来源、节流。
 - macOS / Windows 双平台 `cargo check` 通过。
-
-[0.1.0]: https://github.com/xiaoRui278/keep-my-eyes/releases/tag/v0.1.0

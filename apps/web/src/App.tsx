@@ -9,7 +9,7 @@ import { Stats } from "./pages/Stats";
 import { Settings } from "./pages/Settings";
 import { saveDndRecord } from "./lib/db";
 import { notify } from "./lib/notify";
-import { PostureWatcher } from "./components/PostureWatcher";
+import { CameraMonitor } from "./components/CameraMonitor";
 import { Icon, type IconName } from "./components/Icon";
 import {
   isDesktopShell,
@@ -240,8 +240,8 @@ function MainApp() {
         </div>
       </header>
 
-      {/* 习惯提醒：屏幕距离 + 坐姿（常驻摄像头检测，默认关） */}
-      <PostureWatcher />
+      {/* 常驻监测：持续眨眼统计 + 屏幕距离/坐姿提醒（各自独立开关，默认关） */}
+      <CameraMonitor />
 
       <main className="mx-auto max-w-3xl px-5 py-7">
         {tab === "today" && (

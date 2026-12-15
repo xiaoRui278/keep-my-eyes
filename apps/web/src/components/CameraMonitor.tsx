@@ -6,19 +6,27 @@ import { useAppStore } from "../store";
 import { Icon } from "./Icon";
 
 /**
- * 习惯提醒：屏幕距离 + 坐姿/头前倾（桌面/浏览器主窗口常驻摄像头检测，默认关）。
- * 只在页面角落浮动 chip 提示，不弹窗不遮罩（PRD 6.5）。
- * 提示节流：同类提示 60s 内不重复。
+ * 主窗口常驻摄像头监测。两个职责完全解耦、共用一路摄像头流：
+ * - 持续眨眼检测（continuousBlinkEnabled）：把 source=monitor 的眨眼事件落库，供首页/统计页统计。
+ * - 坐姿/距离提醒（postureEnabled）：仅在角落轻提示，不弹窗（PRD 6.5）。
+ * 任一开关打开即开启摄像头；两者都关则彻底停止。needPose 恒为 true，避免开关切换时重建 landmarker。
  */
-export function PostureWatcher() {
-  const { cameraEnabled, openBaseline, postureEnabled } = useAppStore((s) => s.settings);
+export function CameraMonitor() {
+  const { cameraEnabled, openBaseline, postureEnabled, continuousBlinkEnabled } = useAppStore(
+    (s) => s.settings
+  );
   const [hint, setHint] = useState<string | null>(null);
   const lastHintAt = useRef(0);
   const distanceWindow = useRef<number[]>([]);
 
-  const handleEvent = useCallback((ev: Parameters<typeof saveBlinkEvent>[0]) => {
-    void saveBlinkEvent(ev);
-  }, []);
+  // 只有持续眨眼检测开启时才落库；坐姿提醒不统计眨眼（职责解耦）
+  const handleEvent = useCallback(
+    (ev: Parameters<typeof saveBlinkEvent>[0]) => {
+      if (!continuousBlinkEnabled) return;
+      void saveBlinkEvent(ev);
+    },
+    [continuousBlinkEnabled]
+  );
 
   const showHint = useCallback((msg: string) => {
     const now = performance.now();
@@ -30,15 +38,15 @@ export function PostureWatcher() {
 
   const handleFrame = useCallback(
     (info: FrameInfo) => {
+      // 坐姿/距离提示只在 postureEnabled 开启时处理；关掉后不做任何计算
+      if (!postureEnabled) return;
       if (!info.matrix || info.distanceRatio == null) return;
-      // 坐姿：pitch>20°（低头）/ |roll|>15°（侧倾）——经验阈值，spec 6.4 待实测微调
       const { pitch, roll } = headPose(info.matrix);
       if (pitch > 20) {
         showHint("头有点低，注意坐姿");
       } else if (Math.abs(roll) > 15) {
         showHint("头有点歪，注意坐姿");
       }
-      // 屏幕距离：眼角距跨度 vs 最近 ~5s 滚动中位数（自标定），>1.35× = 太近
       const r = info.distanceRatio;
       distanceWindow.current.push(r);
       if (distanceWindow.current.length > 150) distanceWindow.current.shift();
@@ -51,11 +59,11 @@ export function PostureWatcher() {
         }
       }
     },
-    [showHint]
+    [postureEnabled, showHint]
   );
 
   useBlinkTracker({
-    enabled: postureEnabled && cameraEnabled,
+    enabled: (continuousBlinkEnabled || postureEnabled) && cameraEnabled,
     source: "monitor",
     openBaseline,
     onEvent: handleEvent,

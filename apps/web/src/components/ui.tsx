@@ -95,17 +95,20 @@ export function Chip({
 export function Toggle({
   checked,
   onChange,
+  disabled = false,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className="ui-toggle"
+      disabled={disabled}
+      onClick={() => !disabled && onChange(!checked)}
+      className="ui-toggle disabled:cursor-not-allowed disabled:opacity-40"
       data-on={checked}
     >
       <span className="ui-toggle-thumb" />

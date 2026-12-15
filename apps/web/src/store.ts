@@ -22,6 +22,8 @@ export interface Settings {
   extendedTrainingEnabled: boolean;
   /** 习惯提醒：屏幕距离 + 坐姿检测（主窗口常驻摄像头，默认关） */
   postureEnabled: boolean;
+  /** 持续眨眼检测：主窗口常驻摄像头统计日常眨眼（默认关，独立于坐姿检测） */
+  continuousBlinkEnabled: boolean;
   /** 习惯提醒：热敷提醒开关 */
   warmCompressEnabled: boolean;
   /** 热敷提醒间隔（分钟） */
@@ -57,6 +59,7 @@ export const useAppStore = create<AppState>()(
         overlayScreens: "all",
         extendedTrainingEnabled: false,
         postureEnabled: false,
+        continuousBlinkEnabled: false,
         warmCompressEnabled: false,
         warmCompressIntervalMin: 120,
       },

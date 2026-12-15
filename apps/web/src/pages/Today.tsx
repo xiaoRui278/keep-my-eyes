@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Button, Card, Chip, SectionTitle } from "../components/ui";
 import { Icon } from "../components/Icon";
@@ -20,27 +20,42 @@ export function Today({
   const [todayBlinks, setTodayBlinks] = useState(0);
   const [todayTrainings, setTodayTrainings] = useState(0);
   const [todayRests, setTodayRests] = useState(0);
+  const continuousOn = settings.continuousBlinkEnabled && settings.cameraEnabled;
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
 
+  const loadBlinks = useCallback(() => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    getAllBlinkEvents().then((blinks) =>
+      setTodayBlinks(blinks.filter((e) => e.timestamp >= start.getTime()).length)
+    );
+  }, []);
+
   useEffect(() => {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
-    Promise.all([getAllBlinkEvents(), getAllTrainingRecords(), getAllRestSessions()]).then(
-      ([blinks, trainings, rests]) => {
-        const since = start.getTime();
-        setTodayBlinks(blinks.filter((e) => e.timestamp >= since).length);
-        setTodayTrainings(
-          trainings.filter((r) => r.timestamp >= since && r.outcome === "completed").length
-        );
-        // 每次远眺结束（完成/跳过）都算一次休息——100% 可靠，不依赖摄像头
-        setTodayRests(rests.filter((r) => r.timestamp >= since).length);
-      }
-    );
-  }, [dataVersion]);
+    const since = start.getTime();
+    Promise.all([getAllTrainingRecords(), getAllRestSessions()]).then(([trainings, rests]) => {
+      setTodayTrainings(
+        trainings.filter((r) => r.timestamp >= since && r.outcome === "completed").length
+      );
+      // 每次远眺结束（完成/跳过）都算一次休息——100% 可靠，不依赖摄像头
+      setTodayRests(rests.filter((r) => r.timestamp >= since).length);
+    });
+    loadBlinks();
+  }, [dataVersion, loadBlinks]);
+
+  // 持续检测开启时实时刷新今日眨眼数（落库是 async，这里低频轮询即可）
+  useEffect(() => {
+    if (!continuousOn) return;
+    loadBlinks();
+    const t = setInterval(loadBlinks, 1500);
+    return () => clearInterval(t);
+  }, [continuousOn, loadBlinks]);
 
   const remainMs = nextReminderAt ? nextReminderAt - now : null;
   const intervalMs = settings.intervalMin * 60_000;
@@ -124,27 +139,29 @@ export function Today({
         </div>
       </Card>
 
-      {/* 数据速览：休息次数来自遮罩落库，100% 可靠；不依赖摄像头 */}
-      <div className="grid grid-cols-3 gap-3">
+      {/* 数据速览：休息次数来自遮罩落库，100% 可靠；眨眼来自摄像头检测 */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <MiniStat icon="eye" label="今日眨眼" value={todayBlinks} unit="次" tone="eye" live={continuousOn} />
         <MiniStat icon="coffee" label="今日休息" value={todayRests} unit="次" tone="accent" />
         <MiniStat icon="check" label="完成训练" value={todayTrainings} unit="次" tone="ok" />
         <MiniStat icon="rotate" label="连续跳过" value={consecutiveSkips} unit="次" tone="warn" />
       </div>
 
-      {/* 眨眼数据诚实化：只有摄像头真的采到数据才报数，否则说明来源而非显示 0 */}
+      {/* 眨眼数据来源说明：持续检测实时统计，否则只在训练中采集，诚实告知不虚构 */}
       <div className="flex items-center gap-2.5 rounded-xl border border-line bg-panel/60 px-4 py-3">
-        <Icon name="camera" size={16} className="shrink-0 text-muted" />
-        {todayBlinks > 0 ? (
+        <Icon name="eye" size={16} className="shrink-0 text-muted" />
+        {continuousOn ? (
           <p className="text-xs leading-relaxed text-muted">
-            摄像头检测到今日眨眼 <span className="font-semibold text-fg tabular-nums">{todayBlinks}</span> 次（训练 / 习惯监测）
+            持续检测已开启，正在实时统计日常眨眼
+            <span className="ml-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-ok align-middle" />
           </p>
-        ) : settings.postureEnabled || settings.cameraEnabled ? (
+        ) : todayBlinks > 0 ? (
           <p className="text-xs leading-relaxed text-muted">
-            今日暂无眨眼检测数据——开启摄像头习惯监测后，才会统计日常眨眼
+            今日已记录 <span className="font-semibold text-fg tabular-nums">{todayBlinks}</span> 次眨眼（来自训练）；在设置中开启「持续眨眼检测」可统计全天日常眨眼
           </p>
         ) : (
           <p className="text-xs leading-relaxed text-muted">
-            眨眼统计依赖摄像头；当前未开启检测，因此不显示次数
+            眨眼统计依赖摄像头；在设置中开启「持续眨眼检测」后即可实时统计全天眨眼
           </p>
         )}
       </div>
@@ -177,14 +194,16 @@ function MiniStat({
   value,
   unit,
   tone,
+  live = false,
 }: {
   icon: "eye" | "check" | "rotate" | "coffee";
   label: string;
   value: number;
   unit: string;
-  tone: "accent" | "ok" | "warn";
+  tone: "accent" | "ok" | "warn" | "eye";
+  live?: boolean;
 }) {
-  const color = { accent: "text-accent", ok: "text-ok", warn: "text-warn" }[tone];
+  const color = { accent: "text-accent", ok: "text-ok", warn: "text-warn", eye: "text-accent" }[tone];
   return (
     <Card hover className="!p-4">
       <div className={`mb-2.5 flex h-8 w-8 items-center justify-center rounded-lg bg-panel2 ${color}`}>
@@ -193,6 +212,7 @@ function MiniStat({
       <div className="flex items-baseline gap-1">
         <span className="text-2xl font-semibold tabular-nums leading-none">{value}</span>
         <span className="text-[11px] text-muted">{unit}</span>
+        {live && <span className="ml-0.5 h-1.5 w-1.5 animate-pulse rounded-full bg-ok" />}
       </div>
       <div className="mt-1.5 text-[11px] text-muted">{label}</div>
     </Card>

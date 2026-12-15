@@ -118,6 +118,18 @@ export function Settings() {
           control={<Toggle checked={settings.cameraEnabled} onChange={(v) => updateSettings({ cameraEnabled: v })} />}
         />
         <SettingRow
+          icon="eye"
+          title="持续眨眼检测"
+          desc="常驻摄像头统计日常眨眼次数，首页实时显示今日累计。需先开启眨眼质量检测；关闭后不再采集日常眨眼。"
+          control={
+            <Toggle
+              checked={settings.continuousBlinkEnabled}
+              disabled={!settings.cameraEnabled}
+              onChange={(v) => updateSettings({ continuousBlinkEnabled: v })}
+            />
+          }
+        />
+        <SettingRow
           icon="target"
           title="开眼基线标定"
           desc={`当前基线 ${settings.openBaseline.toFixed(3)}，睁眼注视屏幕 1 秒采集中位数，标定后判定更准。`}

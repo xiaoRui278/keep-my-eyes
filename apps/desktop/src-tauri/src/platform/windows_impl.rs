@@ -14,8 +14,38 @@ use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, 
 use windows::Win32::System::SystemInformation::GetTickCount;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, GetWindowRect, GetWindowTextW,
+    EnumWindows, GetForegroundWindow, GetWindowRect, GetWindowTextW, IsWindowVisible,
 };
+
+/// 列出当前可见窗口标题（小写、去重、排序），用于白名单点选。
+/// Windows 端 DND 匹配的是前台窗口标题，故这里返回标题以保持一致。
+pub fn list_running_apps() -> Vec<String> {
+    unsafe extern "system" fn collect(
+        hwnd: windows::Win32::Foundation::HWND,
+        lparam: windows::Win32::Foundation::LPARAM,
+    ) -> windows::Win32::Foundation::BOOL {
+        let names = &mut *(lparam.0 as *mut std::collections::BTreeSet<String>);
+        if IsWindowVisible(hwnd).as_bool() {
+            let mut buf = [0u16; 256];
+            let len = GetWindowTextW(hwnd, &mut buf);
+            if len > 0 {
+                let title = String::from_utf16_lossy(&buf[..len as usize])
+                    .trim()
+                    .to_lowercase();
+                if !title.is_empty() && title != "护眼之伴" && title != "keepmyeyes-desktop" {
+                    names.insert(title);
+                }
+            }
+        }
+        windows::Win32::Foundation::TRUE
+    }
+    let mut names: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    unsafe {
+        let ptr = &mut names as *mut _ as isize;
+        let _ = EnumWindows(Some(collect), windows::Win32::Foundation::LPARAM(ptr));
+    }
+    names.into_iter().collect()
+}
 
 pub fn query_dnd() -> DndInfo {
     let mut info = DndInfo::default();

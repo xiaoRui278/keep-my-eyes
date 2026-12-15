@@ -17,14 +17,19 @@ pub struct DndInfo {
 #[cfg(target_os = "macos")]
 pub mod macos;
 #[cfg(target_os = "macos")]
-pub use macos::query_dnd;
+pub use macos::{list_running_apps, query_dnd};
 
 #[cfg(target_os = "windows")]
 pub mod windows_impl;
 #[cfg(target_os = "windows")]
-pub use windows_impl::query_dnd;
+pub use windows_impl::{list_running_apps, query_dnd};
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub fn query_dnd() -> DndInfo {
     DndInfo::default()
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub fn list_running_apps() -> Vec<String> {
+    Vec::new()
 }

@@ -223,6 +223,43 @@ unsafe fn device_is_running(dev: u32, addr: &AudioObjectPropertyAddress) -> bool
     st == 0 && running != 0
 }
 
+/// 列出当前有窗口的应用名（小写、去重、排序），用于白名单点选。
+/// 这些值就是 DND 实际匹配的 foreground_app，选中后零误差。
+pub fn list_running_apps() -> Vec<String> {
+    let list = unsafe {
+        CGWindowListCopyWindowInfo(
+            K_CG_WINDOW_LIST_OPTION_ON_SCREEN_ONLY | K_CG_WINDOW_LIST_EXCLUDE_DESKTOP_ELEMENTS,
+            K_CG_NULL_WINDOW_ID,
+        )
+    };
+    if list.is_null() {
+        return Vec::new();
+    }
+    type UntypedDict = core_foundation::dictionary::CFDictionary;
+    type UntypedArr = core_foundation::array::CFArray<UntypedDict>;
+    let mut names = std::collections::BTreeSet::new();
+    unsafe {
+        let arr = UntypedArr::wrap_under_create_rule(list);
+        for win in arr.iter() {
+            if let Some(v) = win.find(
+                core_foundation::string::CFString::new("kCGWindowOwnerName").as_CFTypeRef(),
+            ) {
+                let owner = core_foundation::string::CFString::wrap_under_get_rule(
+                    *v as *const core_foundation::string::__CFString,
+                )
+                .to_string()
+                .to_lowercase();
+                // 排除空名与自身（应用显示名 + 二进制名）
+                if owner.is_empty() || owner == "护眼之伴" || owner == "keepmyeyes-desktop" {
+                    continue;
+                }
+                names.insert(owner);
+            }
+        }
+    }
+    names.into_iter().collect()
+}
+
 // ---------- 组装 ----------
 
 pub fn query_dnd() -> DndInfo {

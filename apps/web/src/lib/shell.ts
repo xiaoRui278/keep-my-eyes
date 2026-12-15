@@ -52,6 +52,17 @@ export async function shellTriggerRestNow(): Promise<void> {
   await invoke("trigger_rest_now");
 }
 
+/** 列出当前运行中的应用名（小写、去重），供设置页白名单点选；Web 模式返回空 */
+export async function shellListRunningApps(): Promise<string[]> {
+  if (!isDesktopShell()) return [];
+  const { invoke } = await tauri();
+  try {
+    return await invoke<string[]>("list_running_apps");
+  } catch {
+    return [];
+  }
+}
+
 /** 拉取当前排程快照（桌面模式启动时对齐） */
 export async function shellGetSchedule(): Promise<ScheduleSnapshot | null> {
   if (!isDesktopShell()) return null;

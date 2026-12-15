@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Card, Chip, SettingRow, Toggle } from "../components/ui";
 import { Icon } from "../components/Icon";
 import { clearAllData } from "../lib/db";
-import { isDesktopShell } from "../lib/shell";
+import { isDesktopShell, shellListRunningApps } from "../lib/shell";
 import { useBlinkTracker } from "../lib/useBlinkTracker";
 import { useAppStore } from "../store";
 
@@ -14,15 +14,41 @@ export function Settings() {
   const desktop = isDesktopShell();
   const [autostart, setAutostart] = useState(false);
   const [newWhitelistItem, setNewWhitelistItem] = useState("");
+  const [runningApps, setRunningApps] = useState<string[]>([]);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
 
-  const addWhitelistItem = () => {
-    const v = newWhitelistItem.trim().toLowerCase();
+  // 拉取运行中的应用，供白名单点选（只在桌面模式、免打扰开启时按需加载）
+  useEffect(() => {
+    if (!desktop || !settings.dndEnabled) return;
+    void shellListRunningApps().then(setRunningApps);
+  }, [desktop, settings.dndEnabled]);
+
+  // 点击外部关闭下拉
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
+        setPickerOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [pickerOpen]);
+
+  const addWhitelistItem = (value?: string) => {
+    const v = (value ?? newWhitelistItem).trim().toLowerCase();
     if (!v) return;
     if (!settings.whitelist.includes(v)) {
       updateSettings({ whitelist: [...settings.whitelist, v] });
     }
     setNewWhitelistItem("");
+    setPickerOpen(false);
   };
+
+  const appSuggestions = runningApps.filter(
+    (a) => !settings.whitelist.includes(a) && a.includes(newWhitelistItem.trim().toLowerCase())
+  );
 
   useEffect(() => {
     if (!desktop) return;
@@ -187,20 +213,67 @@ export function Settings() {
           {settings.dndEnabled && (
             <div className="mt-4 rounded-2xl border border-line bg-panel2 p-4">
               <p className="mb-3 text-xs leading-relaxed text-muted">
-                前台应用白名单（应用名关键字，如 zoom、iina），命中时暂缓提醒：
+                前台应用白名单：从运行中的应用选择，或手动输入关键字；命中时暂缓提醒。
               </p>
-              <div className="flex gap-2">
+              <div className="relative flex gap-2" ref={pickerRef}>
                 <input
                   value={newWhitelistItem}
-                  onChange={(e) => setNewWhitelistItem(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && addWhitelistItem()}
-                  placeholder="应用名关键字"
+                  onChange={(e) => {
+                    setNewWhitelistItem(e.target.value);
+                    setPickerOpen(true);
+                  }}
+                  onFocus={() => setPickerOpen(true)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") addWhitelistItem();
+                    if (e.key === "Escape") setPickerOpen(false);
+                  }}
+                  placeholder={desktop ? "搜索或选择运行中的应用…" : "应用名关键字"}
                   className="ui-input min-w-0 flex-1"
+                  autoComplete="off"
                 />
-                <Button icon="plus" onClick={addWhitelistItem} disabled={!newWhitelistItem.trim()}>
+                <Button icon="plus" onClick={() => addWhitelistItem()} disabled={!newWhitelistItem.trim()}>
                   添加
                 </Button>
+                {desktop && pickerOpen && (
+                  <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-56 overflow-y-auto rounded-xl border border-line bg-panel p-1.5 shadow-hover">
+                    <div className="px-2 py-1.5 text-[10px] tracking-wide text-muted">
+                      当前运行中的应用 · 点击添加
+                    </div>
+                    {appSuggestions.length === 0 ? (
+                      <div className="px-2 py-3 text-center text-xs text-muted">
+                        {runningApps.length === 0
+                          ? "未检测到运行中的应用，可手动输入关键字"
+                          : "无匹配应用，可手动输入关键字后回车添加"}
+                      </div>
+                    ) : (
+                      appSuggestions.map((app) => (
+                        <button
+                          key={app}
+                          type="button"
+                          onClick={() => addWhitelistItem(app)}
+                          className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-fg transition hover:bg-panel2"
+                        >
+                          <Icon name="monitor" size={14} className="shrink-0 text-accent" />
+                          <span className="truncate">{app}</span>
+                        </button>
+                      ))
+                    )}
+                    {newWhitelistItem.trim() && !settings.whitelist.includes(newWhitelistItem.trim().toLowerCase()) && (
+                      <button
+                        type="button"
+                        onClick={() => addWhitelistItem()}
+                        className="mt-1 flex w-full items-center gap-2 border-t border-line px-2 pt-2 text-left text-sm text-accent transition hover:bg-panel2"
+                      >
+                        <Icon name="plus" size={14} className="shrink-0" />
+                        <span className="truncate">添加自定义「{newWhitelistItem.trim()}」</span>
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
+              <p className="mt-2 text-[11px] leading-relaxed text-muted">
+                点击输入框即可看到当前运行中的应用；也可输入任意关键字后回车。匹配不区分大小写。
+              </p>
               {settings.whitelist.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {settings.whitelist.map((w) => (

@@ -22,10 +22,6 @@ struct ScheduleState {
     whitelist: Vec<String>,
     /// 本轮提醒是否已被免打扰推迟过（防抑制记录刷屏）
     postponed_once: bool,
-    /// debug 构建专用：本次会话是否已触发过快速首提醒（与 next_at 解耦，防被前端排程同步覆盖）
-    debug_first_fired: bool,
-    /// 进程启动时刻（ms）
-    boot_at: u64,
     /// 连续跳过计数（Rust 权威，emit skip-changed 同步前端；多窗口 store 不互通）
     skip_count: u32,
 }
@@ -42,8 +38,6 @@ impl ScheduleState {
             // 白名单完全由用户在设置页配置（前端持久化后同步），Rust 不写死
             whitelist: Vec::new(),
             postponed_once: false,
-            debug_first_fired: false,
-            boot_at: Self::now_ms(),
             skip_count: 0,
         }
     }
@@ -317,6 +311,12 @@ fn set_overlay_screens(
     Ok(())
 }
 
+/// 列出当前运行中的应用（小写、去重），供设置页白名单点选
+#[tauri::command]
+fn list_running_apps() -> Vec<String> {
+    platform::list_running_apps()
+}
+
 /// 智能免打扰开关 + 前台应用白名单
 #[tauri::command]
 fn set_dnd_config(
@@ -360,7 +360,6 @@ fn trigger_rest_now(
     }
     s.overlay_open = true;
     s.next_at = None;
-    s.debug_first_fired = true;
     drop(s);
     // 命令可能在主线程（托盘）或异步线程（前端 invoke）——统一主线程派发，不等待
     dispatch_show_overlay(&app);
@@ -394,6 +393,7 @@ pub fn run() {
             set_reminders_enabled,
             set_overlay_screens,
             set_dnd_config,
+            list_running_apps,
             trigger_rest_now,
             get_schedule_state
         ])
@@ -463,19 +463,6 @@ pub fn run() {
                     }
 
                     if !s.overlay_open && s.paused_until.is_none() {
-                        // debug 构建：启动 10s 后强制首触发，验证遮罩链路（release 不编译）
-                        #[cfg(debug_assertions)]
-                        if !s.debug_first_fired
-                            && ScheduleState::now_ms() >= s.boot_at + 10_000
-                        {
-                            eprintln!("[keepmyeyes] debug first overlay trigger");
-                            // 乐观置位防重入：建窗期间每秒 tick 不得再次派发
-                            s.debug_first_fired = true;
-                            s.overlay_open = true;
-                            s.next_at = None;
-                            dispatch_show_overlay(&handle);
-                        }
-
                         let due = match s.next_at {
                             Some(t) => ScheduleState::now_ms() >= t,
                             None => {
@@ -519,7 +506,7 @@ pub fn run() {
                             }
                             eprintln!("[keepmyeyes] timer due, showing overlay");
                             s.postponed_once = false;
-                            // 乐观置位防重入（同 debug 首触发口径）
+                            // 乐观置位防重入：建窗期间每秒 tick 不得再次派发
                             s.overlay_open = true;
                             s.next_at = None;
                             dispatch_show_overlay(&handle);

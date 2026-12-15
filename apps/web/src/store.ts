@@ -80,6 +80,18 @@ export const useAppStore = create<AppState>()(
       name: "keepmyeyes-settings",
       // 只持久化 settings；nextReminderAt 不落盘——刷新后由 App 重新排程
       partialize: (s) => ({ settings: s.settings }),
+      // 关键：把持久化数据与默认值合并。老版本 localStorage 的 settings 缺少
+      // 后来新增的字段（如 openBaseline / blinkSensitivity），默认浅合并会整体
+      // 替换 settings，导致缺失字段为 undefined——设置页 .toFixed() 抛错使整个
+      // React 树崩溃白屏。这里逐层合并，新增字段一律回落到默认值。
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<AppState>;
+        return {
+          ...current,
+          ...p,
+          settings: { ...current.settings, ...(p.settings ?? {}) },
+        };
+      },
     }
   )
 );

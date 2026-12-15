@@ -6,6 +6,8 @@
 //  - override constrainFrameRect：阻止 AppKit 把无边框窗口压到菜单栏以下（贴顶核心）
 //  - contentView acceptsFirstMouse = YES：首次点击即可交互/拖动
 //  - NSEvent 本地监视器做水平拖动（5px 阈值），Y 恒定贴屏幕顶部，松手存偏移
+//  - 多屏跟随：CGWindowListCopyWindowInfo 查前台 App 最大可见窗口，中心点命中目标屏，
+//    前台 App 切换 / 显示器参数变化 / 1.5s 轮询触发，动画跳屏；每屏独立记忆拖动偏移
 //
 // 形态：默认收起成贴顶小胶囊；鼠标悬停或有提醒时展开成完整卡片；
 //       鼠标离开延时自动收起。窗口中心 X 恒定，展开/收起向两侧生长。
@@ -17,7 +19,7 @@
 
 // 收起态做成扁长条：宽度取主屏 1/5（居中时两侧露出刘海之外），高度压扁。
 // 展开态在收起宽度基础上加宽，容纳一排操作按钮。
-static const CGFloat kExpandedHeight = 132.0;
+static const CGFloat kExpandedHeight = 168.0;
 static const CGFloat kCollapsedHeight = 34.0;
 static const CGFloat kDragThreshold = 5.0;
 static NSString *const kOffsetKey = @"kme_floating_horizontal_offset";
@@ -51,6 +53,11 @@ static NSTimeInterval g_alertUntil = 0;
 static CGFloat g_dragStartMouseX = 0.0;
 static CGFloat g_dragStartPanelX = 0.0;
 static BOOL g_isDragging = NO;
+
+// ── 多屏跟随（CodeIsland 机制）────────────────────────────────
+static NSTimer *g_screenWatchTimer = nil;   // 前台 App / Space / 屏幕变化轮询兜底
+static NSDate *g_ignoreFollowUntil = nil;   // 用户拖动后短暂抑制跟随，避免立刻被拉回
+static BOOL g_followEnabled = NO;
 
 #pragma mark - 焦点与贴顶
 
@@ -178,8 +185,71 @@ static NSImage *KMESymbol(NSString *name, CGFloat size) {
   return image;
 }
 
+/// 命中测试：AppKit 坐标（左下原点）的点落在哪个屏幕。
+static NSScreen *KMEScreenContainingPoint(NSPoint p) {
+  for (NSScreen *s in [NSScreen screens]) {
+    if (NSPointInRect(p, [s frame])) return s;
+  }
+  return nil;
+}
+
+/// 屏幕唯一标识（CGDirectDisplayID）。多屏切换时用它比较，避免指针/坐标误差。
+static CGDirectDisplayID KMEScreenID(NSScreen *screen) {
+  if (!screen) return 0;
+  NSNumber *num = [[screen deviceDescription] objectForKey:@"NSScreenNumber"];
+  return num ? (CGDirectDisplayID)[num unsignedIntValue] : 0;
+}
+
+/// AppKit 坐标（左下原点）与 CoreGraphics 坐标（左上原点）的 Y 转换基准。
+/// CG 原点在主屏左上角，AppKit 原点在主屏左下角，故 y_appkit = 主屏高度 - y_cg。
+static CGFloat KMEGlobalCGHeight(void) {
+  return [[NSScreen mainScreen] frame].size.height;
+}
+
+/// CodeIsland 核心：查询前台 App 的可见窗口，取面积最大者，
+/// 用窗口中心点命中目标屏幕。Space / 屏幕焦点变化时重新计算即可跟随。
+static NSScreen *KMEFrontmostWindowScreen(void) {
+  NSRunningApplication *front = [[NSWorkspace sharedWorkspace] frontmostApplication];
+  pid_t frontPID = front ? [front processIdentifier] : 0;
+  if (frontPID <= 0) return nil;
+
+  CFArrayRef cfList = CGWindowListCopyWindowInfo(
+      kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements,
+      kCGNullWindowID);
+  if (!cfList) return nil;
+  NSArray *list = (__bridge_transfer NSArray *)cfList;  // ARC 接管后自动释放
+
+  NSRect best = NSZeroRect;
+  CGFloat bestArea = 0;
+  for (NSDictionary *win in list) {
+    NSNumber *owner = [win objectForKey:(__bridge id)kCGWindowOwnerPID];
+    if (!owner || [owner intValue] != frontPID) continue;
+    // layer==0 才是普通 App 窗口；排除桌面、菜单栏、本浮窗自身的 HUD 层。
+    NSNumber *layer = [win objectForKey:(__bridge id)kCGWindowLayer];
+    if (layer && [layer intValue] != 0) continue;
+    NSNumber *onscreen = [win objectForKey:(__bridge id)kCGWindowIsOnscreen];
+    if (onscreen && ![onscreen boolValue]) continue;
+    NSDictionary *bounds = [win objectForKey:(__bridge id)kCGWindowBounds];
+    if (!bounds) continue;
+    CGRect cg;
+    CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)bounds, &cg);
+    // 忽略极小的辅助窗口（浮窗、菜单、气泡等），避免误判目标屏。
+    if (cg.size.width < 120 || cg.size.height < 120) continue;
+    CGFloat area = cg.size.width * cg.size.height;
+    if (area > bestArea) {
+      bestArea = area;
+      best = NSRectFromCGRect(cg);
+    }
+  }
+  if (bestArea <= 0) return nil;
+
+  NSPoint centerAppKit = NSMakePoint(NSMidX(best), KMEGlobalCGHeight() - NSMidY(best));
+  return KMEScreenContainingPoint(centerAppKit);
+}
+
+/// 最终选择：前台窗口所在屏；无前台窗口（如仅 Finder 桌面）时回退主屏。
 static NSScreen *KMEChosenScreen(void) {
-  return [NSScreen mainScreen] ?: [[NSScreen screens] firstObject];
+  return KMEFrontmostWindowScreen() ?: ([NSScreen mainScreen] ?: [[NSScreen screens] firstObject]);
 }
 
 /// 收起态宽度：主屏 1/5，clamp 到 [260, 360]。扁长条居中时两侧露出刘海之外。
@@ -209,9 +279,33 @@ static CGFloat KMEClampX(CGFloat x, NSScreen *screen, CGFloat width) {
   return fmax(minX, fmin(x, maxX));
 }
 
-/// 按中心 X + 用户偏移算出当前尺寸下的 frame。展开/收起时中心恒定。
+/// 每块屏独立记忆用户的横向位置；老版本的全局 key 作为主屏初值保留兼容。
+static NSString *KMEOffsetKeyForScreen(NSScreen *screen) {
+  CGDirectDisplayID did = KMEScreenID(screen);
+  if (did == 0) return kOffsetKey;
+  return [NSString stringWithFormat:@"%@_%u", kOffsetKey, (unsigned)did];
+}
+static CGFloat KMEOffsetForScreen(NSScreen *screen) {
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  NSString *key = KMEOffsetKeyForScreen(screen);
+  CGFloat v = [defaults doubleForKey:key];
+  // 主屏首次读取时迁移老版本全局偏移。
+  if (v == 0.0 && screen && KMEScreenID(screen) == KMEScreenID([NSScreen mainScreen])) {
+    v = [defaults doubleForKey:kOffsetKey];
+  }
+  return v;
+}
+static void KMESetOffsetForScreen(CGFloat offset, NSScreen *screen) {
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  [defaults setDouble:offset forKey:KMEOffsetKeyForScreen(screen)];
+  if (screen && KMEScreenID(screen) == KMEScreenID([NSScreen mainScreen])) {
+    [defaults setDouble:offset forKey:kOffsetKey];  // 兼容老 key
+  }
+}
+
+/// 按中心 X + 该屏用户偏移算出当前尺寸下的 frame。展开/收起时中心恒定。
 static NSRect KMEFrameForSize(NSScreen *screen, CGFloat w, CGFloat h) {
-  CGFloat offset = [[NSUserDefaults standardUserDefaults] doubleForKey:kOffsetKey];
+  CGFloat offset = KMEOffsetForScreen(screen);
   CGFloat x = KMEClampX(KMECenteredX(screen, w) + offset, screen, w);
   return NSMakeRect(x, KMETopY(screen, h), w, h);
 }
@@ -249,6 +343,92 @@ static void KMESetExpanded(BOOL expanded, BOOL animated) {
   [g_panel setFrame:frame display:YES animate:animated];
 }
 
+/// 把浮窗动画移动到目标屏幕顶部。仅当 displayID 变化时才动，避免抖动。
+static void KMEMovePanelToScreen(NSScreen *screen) {
+  if (!g_panel || !screen) return;
+  NSScreen *current = nil;
+  NSRect f = [g_panel frame];
+  NSPoint c = NSMakePoint(NSMidX(f), NSMidY(f));
+  for (NSScreen *s in [NSScreen screens]) {
+    if (NSPointInRect(c, [s frame])) { current = s; break; }
+  }
+  if (current && KMEScreenID(current) == KMEScreenID(screen)) return;  // 同屏，无需移动
+
+  CGFloat w = g_expanded ? KMEExpandedWidth() : KMECollapsedWidth();
+  CGFloat h = g_expanded ? kExpandedHeight : kCollapsedHeight;
+  NSRect frame = KMEFrameForSize(screen, w, h);
+  [g_panel setFrame:frame display:YES animate:YES];  // 动画跳屏
+  KMELayoutBoxes();
+}
+
+#pragma mark - 前台 / 屏幕变化监视
+
+@interface KMEFocusWatcher : NSObject
++ (instancetype)shared;
+- (void)start;
+- (void)stop;
+- (void)refresh;
+@end
+
+@implementation KMEFocusWatcher
++ (instancetype)shared {
+  static KMEFocusWatcher *instance = nil;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{ instance = [[KMEFocusWatcher alloc] init]; });
+  return instance;
+}
+
+- (void)start {
+  if (g_screenWatchTimer) return;
+  g_followEnabled = YES;
+  // 前台 App 切换：主触发源，CodeIsland 的主要机制。
+  [[[NSWorkspace sharedWorkspace] notificationCenter] addObserver:self
+      selector:@selector(onFrontmostChange)
+          name:NSWorkspaceDidActivateApplicationNotification
+        object:nil];
+  // 显示器参数变化（插拔屏 / 分辨率调整）：重新计算。
+  [[NSNotificationCenter defaultCenter] addObserver:self
+      selector:@selector(onScreenChange)
+          name:NSApplicationDidChangeScreenParametersNotification
+        object:nil];
+  // Space 切换没有公开通知，用低频轮询兜底（也覆盖前台窗口换屏同一 App 的情况）。
+  g_screenWatchTimer = [NSTimer scheduledTimerWithTimeInterval:1.5
+                                                       target:self
+                                                     selector:@selector(onTick)
+                                                   userInfo:nil
+                                                    repeats:YES];
+}
+
+- (void)stop {
+  g_followEnabled = NO;
+  [g_screenWatchTimer invalidate];
+  g_screenWatchTimer = nil;
+  [[NSNotificationCenter defaultCenter] removeObserver:self
+      name:NSApplicationDidChangeScreenParametersNotification object:nil];
+  [[[NSWorkspace sharedWorkspace] notificationCenter] removeObserver:self
+      name:NSWorkspaceDidActivateApplicationNotification object:nil];
+  g_ignoreFollowUntil = nil;
+}
+
+// 工作区通知可能在非主线程发出，统一切回主线程做 UI 更新。
+- (void)onFrontmostChange {
+  dispatch_async(dispatch_get_main_queue(), ^{ [self refresh]; });
+}
+- (void)onScreenChange {
+  dispatch_async(dispatch_get_main_queue(), ^{ [self refresh]; });
+}
+- (void)onTick {
+  [self refresh];
+}
+
+- (void)refresh {
+  if (!g_followEnabled || !g_panel || ![g_panel isVisible]) return;
+  // 用户刚拖动完：给 2 秒缓冲，避免浮窗立刻被前台窗口拉回另一块屏。
+  if (g_ignoreFollowUntil && [g_ignoreFollowUntil timeIntervalSinceNow] > 0) return;
+  KMEMovePanelToScreen(KMEChosenScreen());
+}
+@end
+
 #pragma mark - 水平拖动
 
 static void KMESetupDragMonitor(void) {
@@ -268,7 +448,8 @@ static void KMESetupDragMonitor(void) {
         CGFloat dx = [NSEvent mouseLocation].x - g_dragStartMouseX;
         if (!g_isDragging && fabs(dx) < kDragThreshold) return event;
         g_isDragging = YES;
-        NSScreen *screen = KMEChosenScreen();
+        // 以鼠标当前所在屏为准：支持把浮窗从主屏拖到副屏，并贴该屏顶部。
+        NSScreen *screen = KMEScreenContainingPoint([NSEvent mouseLocation]) ?: KMEChosenScreen();
         CGFloat w = [g_panel frame].size.width;
         CGFloat h = [g_panel frame].size.height;
         CGFloat newX = KMEClampX(g_dragStartPanelX + dx, screen, w);
@@ -277,10 +458,15 @@ static void KMESetupDragMonitor(void) {
       }
       case NSEventTypeLeftMouseUp: {
         if (g_isDragging) {
-          NSScreen *screen = KMEChosenScreen();
-          CGFloat w = [g_panel frame].size.width;
-          CGFloat offset = [g_panel frame].origin.x - KMECenteredX(screen, w);
-          [[NSUserDefaults standardUserDefaults] setDouble:offset forKey:kOffsetKey];
+          // 记录松手时浮窗实际所在屏（而非前台窗口屏），把横向偏移存到该屏。
+          NSRect f = [g_panel frame];
+          NSPoint c = NSMakePoint(NSMidX(f), NSMidY(f));
+          NSScreen *screen = KMEScreenContainingPoint(c) ?: KMEChosenScreen();
+          CGFloat w = f.size.width;
+          CGFloat offset = f.origin.x - KMECenteredX(screen, w);
+          KMESetOffsetForScreen(offset, screen);
+          // 拖动后 2 秒不跟随前台窗口，避免松手瞬间被拉回另一块屏。
+          g_ignoreFollowUntil = [NSDate dateWithTimeIntervalSinceNow:2.0];
         }
         g_isDragging = NO;
         break;
@@ -545,16 +731,22 @@ static NSView *KMEHairline(NSRect frame) {
   return line;
 }
 
-/// 数据格：小标题 + 大数字，返回数字 label 供全局引用
+/// 数据格：小标题在上、大数字在下，整组在 frame 内垂直居中。
+/// 返回数字 label 供全局引用。
 static NSTextField *KMEAddStat(NSView *parent, NSString *title, NSString *value, NSRect frame) {
+  CGFloat numH = 32.0;  // 24pt 字：框高必须大于字高，否则数字被裁成半圆
+  CGFloat capH = 13.0;  // 10pt 字
+  CGFloat gap = 2.0;
+  CGFloat groupH = numH + gap + capH;
+  // 组顶：让「标题+数字」整组在传入的数据区里垂直居中
+  CGFloat top = NSMaxY(frame) - (frame.size.height - groupH) / 2.0;
   NSTextField *cap = KMELabel(title, 10, NO,
                               [NSColor colorWithCalibratedWhite:0.52 alpha:1.0],
-                              NSMakeRect(frame.origin.x, frame.origin.y + frame.size.height - 14,
-                                         frame.size.width, 14));
+                              NSMakeRect(frame.origin.x, top - capH, frame.size.width, capH));
   [parent addSubview:cap];
   NSTextField *num = KMELabel(value, 24, YES, [NSColor whiteColor],
-                              NSMakeRect(frame.origin.x, frame.origin.y, frame.size.width,
-                                         frame.size.height - 15));
+                              NSMakeRect(frame.origin.x, top - capH - gap - numH,
+                                         frame.size.width, numH));
   [num setFont:[NSFont systemFontOfSize:24 weight:NSFontWeightSemibold]];
   [parent addSubview:num];
   return num;
@@ -563,24 +755,24 @@ static NSTextField *KMEAddStat(NSView *parent, NSString *title, NSString *value,
 static void KMEBuildExpandedContent(CGFloat w, CGFloat h) {
   g_expandedBox = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, w, h)];
 
-  // ── 顶部区 y∈[82,128]（提醒文案 + 机器人 + 状态徽标）──────
+  // ── 顶部区 y∈[118,160]（提醒文案 + 机器人 + 状态徽标）────
   // 机器人（左侧，稍大一点，配合加高后的卡片）
-  g_robotExpanded = [[KMERobotView alloc] initWithFrame:NSMakeRect(16, h - 38, 34, 34)];
+  g_robotExpanded = [[KMERobotView alloc] initWithFrame:NSMakeRect(16, h - 44, 34, 34)];
   [g_robotExpanded setMasterState:g_robotState];
   [g_expandedBox addSubview:g_robotExpanded];
 
   // 标题 / 副标题（提醒时会被替换）。给右侧状态徽标留出空间。
   CGFloat badgeW = 66.0;
   g_titleLabel = KMELabel(@"该眨眼了", 14, YES, [NSColor whiteColor],
-                          NSMakeRect(58, h - 32, w - 58 - badgeW - 12, 20));
+                          NSMakeRect(58, h - 38, w - 58 - badgeW - 12, 20));
   g_detailLabel = KMELabel(@"慢慢眨两下 · 20-20-20", 10.5, NO,
                            [NSColor colorWithCalibratedWhite:0.72 alpha:1.0],
-                           NSMakeRect(58, h - 50, w - 58 - badgeW - 12, 16));
+                           NSMakeRect(58, h - 56, w - 58 - badgeW - 12, 16));
   [g_expandedBox addSubview:g_titleLabel];
   [g_expandedBox addSubview:g_detailLabel];
 
   // 状态徽标：淡色胶囊 + 状态文字（检测中/待机/该眨眼了/休息中）
-  NSView *badge = [[NSView alloc] initWithFrame:NSMakeRect(w - badgeW - 14, h - 32, badgeW, 24)];
+  NSView *badge = [[NSView alloc] initWithFrame:NSMakeRect(w - badgeW - 14, h - 38, badgeW, 24)];
   [badge setWantsLayer:YES];
   [[badge layer] setCornerRadius:12.0];
   [[badge layer] setBackgroundColor:[[NSColor colorWithCalibratedWhite:1.0 alpha:0.07] CGColor]];
@@ -591,31 +783,33 @@ static void KMEBuildExpandedContent(CGFloat w, CGFloat h) {
   [g_expandedBox addSubview:badge];
 
   // 分隔线 ①（顶部区 / 数据区）
-  [g_expandedBox addSubview:KMEHairline(NSMakeRect(16, h - 52, w - 32, 1))];
+  [g_expandedBox addSubview:KMEHairline(NSMakeRect(16, h - 66, w - 32, 1))];
 
-  // ── 数据区 y∈[44,78]（今日眨眼 / 今日休息）──────────────
-  CGFloat statY = 44.0;
-  CGFloat statH = 34.0;
+  // ── 数据区 y∈[52,102]（今日眨眼 / 今日休息），高 50，容纳 47pt 的标题+数字整组 ──
+  // 分隔线①在 y=h-66=102（顶部区/数据区），分隔线②在 y=50（数据区/按钮区）。
+  // 内容组在 50pt 内上下各留 1.5pt，数字底 53.5 与分隔线② 之间不再穿线。
+  CGFloat statY = 52.0;
+  CGFloat statH = 50.0;
   CGFloat gap = 14.0;
   CGFloat colW = (w - 32 - gap) / 2.0;
   g_expandedCountLabel = KMEAddStat(g_expandedBox, @"今日眨眼", @"0",
                                     NSMakeRect(16, statY, colW, statH));
   g_expandedRestLabel = KMEAddStat(g_expandedBox, @"今日休息", @"0",
                                    NSMakeRect(16 + colW + gap, statY, colW, statH));
-  // 两列之间的竖线
-  [g_expandedBox addSubview:KMEHairline(NSMakeRect(16 + colW + gap / 2.0, statY + 4, 1, statH - 8))];
+  // 两列之间的竖线：与数据区等高
+  [g_expandedBox addSubview:KMEHairline(NSMakeRect(16 + colW + gap / 2.0, statY, 1, statH))];
   // 分隔线 ②（数据区 / 按钮区）
-  [g_expandedBox addSubview:KMEHairline(NSMakeRect(16, statY - 6, w - 32, 1))];
+  [g_expandedBox addSubview:KMEHairline(NSMakeRect(16, statY - 2, w - 32, 1))];
 
-  // ── 底部按钮区 y∈[8,34]（打开主界面 / 立即休息 / 关闭）──
+  // ── 底部按钮区 y∈[10,38]（打开主界面 / 立即休息 / 关闭）──
   CGFloat bx = w - 3 * 30.0 - 6.0;
-  [g_expandedBox addSubview:KMEButton(@"macwindow", @selector(onOpenMain), NSMakeRect(bx, 8, 26, 26))];
-  [g_expandedBox addSubview:KMEButton(@"cup.and.saucer", @selector(onRest), NSMakeRect(bx + 30, 8, 26, 26))];
-  [g_expandedBox addSubview:KMEButton(@"xmark", @selector(onClose), NSMakeRect(bx + 60, 8, 26, 26))];
+  [g_expandedBox addSubview:KMEButton(@"macwindow", @selector(onOpenMain), NSMakeRect(bx, 12, 26, 26))];
+  [g_expandedBox addSubview:KMEButton(@"cup.and.saucer", @selector(onRest), NSMakeRect(bx + 30, 12, 26, 26))];
+  [g_expandedBox addSubview:KMEButton(@"xmark", @selector(onClose), NSMakeRect(bx + 60, 12, 26, 26))];
   // 左下角小字提示
   NSTextField *hint = KMELabel(@"20-20-20 · 每 20 分钟远眺 20 秒", 10, NO,
-                               [NSColor colorWithCalibratedWhite:0.45 alpha:1.0],
-                               NSMakeRect(16, 12, bx - 24, 20));
+                               [NSColor colorWithCalibratedWhite:0.58 alpha:1.0],
+                               NSMakeRect(16, 16, bx - 24, 20));
   [g_expandedBox addSubview:hint];
 }
 
@@ -659,7 +853,7 @@ static void KMEBuildPanel(void) {
   [content setWantsLayer:YES];
   // 唯一一层背景：深色半透明，覆盖整个面板。
   // AppKit 的 layer 原点在左下，底部两角即 MinY 角：顶部直角贴屏，只圆下面。
-  [[content layer] setBackgroundColor:[[NSColor colorWithCalibratedWhite:0.11 alpha:0.88] CGColor]];
+  [[content layer] setBackgroundColor:[[NSColor colorWithCalibratedWhite:0.10 alpha:0.96] CGColor]];
   if (@available(macOS 10.15, *)) {
     [[content layer] setMaskedCorners:(kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner)];
   }
@@ -714,6 +908,7 @@ void kme_float_show(void) {
     [g_collapsedBox setHidden:NO];
     KMEUpdatePosition();
     [g_panel orderFrontRegardless];
+    [[KMEFocusWatcher shared] start];  // 开始跟随前台窗口所在屏幕
   });
 }
 
@@ -722,6 +917,7 @@ void kme_float_hide(void) {
     [g_collapseTimer invalidate];
     g_collapseTimer = nil;
     [g_panel orderOut:nil];
+    [[KMEFocusWatcher shared] stop];   // 隐藏时停掉轮询与通知，省电
   });
 }
 

@@ -17,16 +17,15 @@ export function Today({
 }) {
   const { nextReminderAt, settings, overlayOpen, consecutiveSkips } = useAppStore();
   const liveBlinkCount = useAppStore((s) => s.liveBlinkCount);
-  const setLiveBlinkCount = useAppStore((s) => s.setLiveBlinkCount);
   const monitorStatus = useAppStore((s) => s.monitorStatus);
   const [now, setNow] = useState(Date.now());
-  const [todayBlinks, setTodayBlinks] = useState(0);
+  const [todayTrainBlinks, setTodayTrainBlinks] = useState(0); // 训练/遮罩来源的今日眨眼数
   const [todayTrainings, setTodayTrainings] = useState(0);
   const [todayRests, setTodayRests] = useState(0);
-  const blinkBaseReady = useRef(false);
   const continuousOn = settings.continuousBlinkEnabled && settings.cameraEnabled;
-  // 检测开着时优先显示事件直达的实时计数；DB 轮询值兜底（跨来源/刷新校准）
-  const displayBlinks = continuousOn ? Math.max(liveBlinkCount, todayBlinks) : todayBlinks;
+  // 持续检测开启：显示 monitor 实时统计数（唯一权威，由 CameraMonitor 维护）；
+  // 未开启：显示训练/遮罩来源的眨眼数（诚实标注来源，不冒充日常实时监测）。
+  const displayBlinks = continuousOn ? liveBlinkCount : todayTrainBlinks;
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -37,21 +36,14 @@ export function Today({
     const start = new Date();
     start.setHours(0, 0, 0, 0);
     getAllBlinkEvents().then((blinks) => {
-      const todayCount = blinks.filter((e) => e.timestamp >= start.getTime()).length;
-      setTodayBlinks(todayCount);
-      // 检测开启后的首次读取作为实时计数基线；之后只由检测事件递增，
-      // 避免每轮轮询把实时数字拽回旧值。切走再回来会重新校准。
-      const s = useAppStore.getState();
-      if (
-        s.settings.continuousBlinkEnabled &&
-        s.settings.cameraEnabled &&
-        !blinkBaseReady.current
-      ) {
-        blinkBaseReady.current = true;
-        s.setLiveBlinkCount(todayCount);
-      }
+      // 只统计训练/遮罩来源：日常实时监测数由 CameraMonitor 单独维护到
+      // liveBlinkCount，二者绝不混用——这正是此前「显示训练数冒充实时数」的根因。
+      const trainCount = blinks.filter(
+        (e) => e.timestamp >= start.getTime() && e.source !== "monitor"
+      ).length;
+      setTodayTrainBlinks(trainCount);
     });
-  }, [setLiveBlinkCount]);
+  }, []);
 
   useEffect(() => {
     const start = new Date();
@@ -67,17 +59,8 @@ export function Today({
     loadBlinks();
   }, [dataVersion, loadBlinks]);
 
-  // 持续检测开启时：首次从 DB 取基线，之后靠事件直达计数即时更新；
-  // 低频轮询只做跨来源校准，不再覆盖实时数字。
-  useEffect(() => {
-    if (!continuousOn) {
-      blinkBaseReady.current = false;
-      return;
-    }
-    loadBlinks();
-    const t = setInterval(loadBlinks, 1500);
-    return () => clearInterval(t);
-  }, [continuousOn, loadBlinks]);
+  // 注：持续检测的实时眨眼数由 CameraMonitor 单独维护（liveBlinkCount），
+  // 这里不再轮询覆盖，避免把训练来源或旧基线混入实时数字。
 
   const remainMs = nextReminderAt ? nextReminderAt - now : null;
   const intervalMs = settings.intervalMin * 60_000;
@@ -175,7 +158,7 @@ export function Today({
         {continuousOn ? (
           monitorStatus === "running" ? (
             <p className="text-xs leading-relaxed text-muted">
-              持续检测已开启，正在实时统计日常眨眼
+              持续检测已开启，今日日常眨眼 <span className="font-semibold text-fg tabular-nums">{liveBlinkCount}</span> 次（实时统计中）
               <span className="ml-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-ok align-middle" />
             </p>
           ) : monitorStatus === "no-camera" || monitorStatus === "error" ? (
@@ -185,9 +168,9 @@ export function Today({
           ) : (
             <p className="text-xs leading-relaxed text-muted">摄像头启动中…</p>
           )
-        ) : todayBlinks > 0 ? (
+        ) : todayTrainBlinks > 0 ? (
           <p className="text-xs leading-relaxed text-muted">
-            今日已记录 <span className="font-semibold text-fg tabular-nums">{todayBlinks}</span> 次眨眼（来自训练）；在设置中开启「持续眨眼检测」可统计全天日常眨眼
+            今日已记录 <span className="font-semibold text-fg tabular-nums">{todayTrainBlinks}</span> 次眨眼（来自训练）；在设置中开启「持续眨眼检测」可统计全天日常眨眼
           </p>
         ) : (
           <p className="text-xs leading-relaxed text-muted">

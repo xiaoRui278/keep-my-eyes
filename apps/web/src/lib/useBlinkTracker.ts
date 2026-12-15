@@ -113,7 +113,12 @@ export function useBlinkTracker({ enabled, source, openBaseline, onEvent, needPo
         if (cancelled) return;
 
         const video = videoRef.current;
-        if (!video) return;
+        if (!video) {
+          // video 元素未挂载时绝不能无声卡死在 starting——
+          // 显式报错，让首页/浮窗状态可见。
+          setStatus("error");
+          return;
+        }
         video.srcObject = stream;
         await video.play();
 

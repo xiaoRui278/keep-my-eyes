@@ -45,7 +45,9 @@ jobs:
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: apps/desktop/src-tauri
+          workspaces: |
+            apps/desktop/src-tauri
+            packages/panel-core
       # Tauri v2 Linux 编译依赖（仅编译检查，不做打包）
       - name: Install Linux dependencies
         if: matrix.os == 'ubuntu-22.04'
@@ -54,3 +56,6 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
       - name: Cargo check
         run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets
+      # 纯函数核心单测（panel-core：面板状态机语义，三平台同跑）
+      - name: Core crate tests (panel-core)
+        run: cargo test --manifest-path packages/panel-core/Cargo.toml

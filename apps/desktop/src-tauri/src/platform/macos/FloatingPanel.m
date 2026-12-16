@@ -56,15 +56,20 @@ static NSTextField *g_detailLabel = nil;
 static NSTextField *g_countLabel = nil; // 收起态右侧数字（今日眨眼数）
 static NSTextField *g_expandedCountLabel = nil; // 展开态：今日眨眼数
 static NSTextField *g_expandedRestLabel = nil;  // 展开态：今日休息数
+// 数值缓存：收起/展开内容重建（跨屏跳转、面板初始化）时标签会被重建，
+// 必须用最后一次推送的值初始化，否则计数归零、与主界面不一致。
+static int g_cachedBlinkCount = 0;
+static int g_cachedRestCount = 0;
 // 状态文字徽标：机器人右侧的小标签（检测中/待机/该眨眼了/休息中）
 static NSTextField *g_statusLabel = nil;
 static NSTextField *g_collapsedStatusLabel = nil;  // 收起态状态文字（与展开态徽标共用 KMEStatusText）
 static CALayer *g_contentLayer = nil;              // 面板背景层（圆角随状态切换）
 
-// 机器人状态：0 待机 / 1 检测中 / 2 提醒 / 3 休息
+// 机器人状态：0 待机 / 1 检测中 / 2 提醒(眨眼不足) / 3 休息 / 4 提醒(休息预告)
 static NSInteger g_robotState = 0;
 static NSInteger g_stateBeforeAlert = 0;
 static NSTimeInterval g_alertUntil = 0;
+static void KMESetRobotState(NSInteger state);  // 前置声明：机器人 drawRect 回落时调用（实现见后）
 
 static CGFloat g_dragStartMouseX = 0.0;
 static CGFloat g_dragStartPanelX = 0.0;
@@ -741,13 +746,18 @@ static NSArray<NSString *> *KMERobotClosedRows(void) {
 - (void)drawRect:(NSRect)dirtyRect {
   [super drawRect:dirtyRect];
 
-  // 提醒态结束后自动回到之前的状态（约 6 秒）
+  // 提醒态（2 眨眼不足 / 4 休息预告）结束后自动回落：必须走 KMESetRobotState，
+  // 让 g_robotState 与状态文字标签一起回落——此前只改 masterState，
+  // 机器人视觉回到旧状态但文字永远卡在「该眨眼了/该休息了」。
   NSInteger state = self.masterState;
-  if (state == 2 && g_alertUntil > 0 && [[NSDate date] timeIntervalSinceReferenceDate] > g_alertUntil) {
-    state = g_stateBeforeAlert;
-    self.masterState = state;
+  if ((state == 2 || state == 4) && g_alertUntil > 0 &&
+      [[NSDate date] timeIntervalSinceReferenceDate] > g_alertUntil) {
+    KMESetRobotState(g_stateBeforeAlert);
     g_alertUntil = 0;
+    state = self.masterState;
   }
+  // 状态 4（休息预告）复用状态 2 的动效：常睁眼 + 跳动
+  if (state == 4) state = 2;
 
   NSArray<NSString *> *rows = [self eyesClosedForState:state] ? KMERobotClosedRows() : KMERobotOpenRows();
   NSRect b = [self bounds];
@@ -811,8 +821,9 @@ static KMERobotView *g_robotExpanded = nil;
 static NSString *KMEStatusText(void) {
   switch (g_robotState) {
     case 1: return @"守护中";
-    case 2: return @"该眨眼了";
+    case 2: return @"该眨眼了";   // 眨眼不足提醒
     case 3: return @"休息中";
+    case 4: return @"该休息了";   // 休息预告（到点前 30s）
     default: return @"待机";
   }
 }
@@ -821,15 +832,23 @@ static NSColor *KMEStatusColor(void) {
     case 1: return [NSColor colorWithCalibratedRed:0.49 green:0.75 blue:0.63 alpha:1.0]; // 青绿
     case 2: return [NSColor colorWithCalibratedRed:0.96 green:0.70 blue:0.38 alpha:1.0]; // 琥珀
     case 3: return [NSColor colorWithCalibratedRed:0.60 green:0.70 blue:0.92 alpha:1.0]; // 蓝紫
+    case 4: return [NSColor colorWithCalibratedRed:0.96 green:0.70 blue:0.38 alpha:1.0]; // 琥珀
     default: return [NSColor colorWithCalibratedWhite:0.62 alpha:1.0];                    // 灰
   }
 }
 
-static void KMESetRobotState(NSInteger state) {
-  if (state == 2 && g_robotCollapsed.masterState != 2 && g_robotExpanded.masterState != 2) {
+static void KMESetRobotStateText(NSInteger state, NSString *statusText);
+
+/// 状态语义权威在 panel-core（Rust 纯函数 + 单测）：文案由 Rust 计算后经
+/// kme_float_set_state_ex / kme_float_pop_ex 推送；statusText 为 nil 时才用
+/// 本地映射兜底（旧 ABI 兼容，spike 仍走 kme_float_set_state）。
+static void KMESetRobotStateText(NSInteger state, NSString *statusText) {
+  // 2（眨眼不足）/ 4（休息预告）都是"提醒态"：6 秒后自动回落
+  BOOL alert = (state == 2 || state == 4);
+  if (alert && g_robotCollapsed.masterState != state && g_robotExpanded.masterState != state) {
     g_stateBeforeAlert = (g_robotExpanded ? g_robotExpanded.masterState : 0);
   }
-  if (state == 2) {
+  if (alert) {
     g_alertUntil = [[NSDate date] timeIntervalSinceReferenceDate] + 6.0;
   } else {
     g_alertUntil = 0;
@@ -839,14 +858,19 @@ static void KMESetRobotState(NSInteger state) {
   [g_robotExpanded setMasterState:state];
   [g_robotCollapsed setNeedsDisplay:YES];
   [g_robotExpanded setNeedsDisplay:YES];
+  NSString *text = statusText ?: KMEStatusText();
   if (g_statusLabel) {
-    [g_statusLabel setStringValue:KMEStatusText()];
+    [g_statusLabel setStringValue:text];
     [g_statusLabel setTextColor:KMEStatusColor()];
   }
   if (g_collapsedStatusLabel) {
-    [g_collapsedStatusLabel setStringValue:KMEStatusText()];
+    [g_collapsedStatusLabel setStringValue:text];
     [g_collapsedStatusLabel setTextColor:KMEStatusColor()];
   }
+}
+
+static void KMESetRobotState(NSInteger state) {
+  KMESetRobotStateText(state, nil);
 }
 
 #pragma mark - 内容构建
@@ -971,9 +995,11 @@ static void KMEBuildExpandedContent(CGFloat w, CGFloat h) {
   CGFloat statH = 50.0;
   CGFloat gap = 14.0;
   CGFloat colW = (w - 32 - gap) / 2.0;
-  g_expandedCountLabel = KMEAddStat(g_expandedBox, @"今日眨眼", @"0",
+  g_expandedCountLabel = KMEAddStat(g_expandedBox, @"今日眨眼",
+                                    [NSString stringWithFormat:@"%d", g_cachedBlinkCount],
                                     NSMakeRect(16, statY, colW, statH));
-  g_expandedRestLabel = KMEAddStat(g_expandedBox, @"今日休息", @"0",
+  g_expandedRestLabel = KMEAddStat(g_expandedBox, @"今日休息",
+                                   [NSString stringWithFormat:@"%d", g_cachedRestCount],
                                    NSMakeRect(16 + colW + gap, statY, colW, statH));
   // 两列之间的竖线：与数据区等高
   [g_expandedBox addSubview:KMEHairline(NSMakeRect(16 + colW + gap / 2.0, statY, 1, statH))];
@@ -1018,8 +1044,9 @@ static void KMEBuildCollapsedContent(CGFloat w, CGFloat h) {
                                     NSMakeRect(12 + robotSize + 7, (h - 16) / 2.0, 110, 16));
   [g_collapsedBox addSubview:g_collapsedStatusLabel];
 
-  // 右侧数字：今日眨眼数
-  g_countLabel = KMELabel(@"0", 13, YES, [NSColor colorWithCalibratedWhite:0.82 alpha:1.0],
+  // 右侧数字：今日眨眼数（用缓存值初始化——跨屏重建后不归零）
+  g_countLabel = KMELabel([NSString stringWithFormat:@"%d", g_cachedBlinkCount], 13, YES,
+                          [NSColor colorWithCalibratedWhite:0.82 alpha:1.0],
                           NSMakeRect(w - 40, (h - 18) / 2.0, 28, 18));
   [g_countLabel setAlignment:NSTextAlignmentRight];
   [g_collapsedBox addSubview:g_countLabel];
@@ -1081,6 +1108,7 @@ void kme_float_init(void (*on_rest)(void), void (*on_close)(void), void (*on_ope
 
 /// 更新今日眨眼数（收起态右侧 + 展开态数据格）
 void kme_float_set_count(int count) {
+  g_cachedBlinkCount = count;  // 缓存先行：内容重建时据此初始化，防归零
   dispatch_async(dispatch_get_main_queue(), ^{
     NSString *text = [NSString stringWithFormat:@"%d", count];
     if (g_countLabel) [g_countLabel setStringValue:text];
@@ -1090,6 +1118,7 @@ void kme_float_set_count(int count) {
 
 /// 更新今日休息数（展开态数据格）
 void kme_float_set_rest_count(int count) {
+  g_cachedRestCount = count;  // 缓存先行：内容重建时据此初始化，防归零
   dispatch_async(dispatch_get_main_queue(), ^{
     KMEBuildPanel();
     if (g_expandedRestLabel) {
@@ -1124,9 +1153,18 @@ void kme_float_hide(void) {
 /// 关键：C 字符串必须在**同步段**先转成 NSString——调用方（Rust）的 CString
 /// 是栈上临时，pop 返回即释放；异步 block 里再用就是悬垂指针，曾导致
 /// stringWithUTF8String 读到垃圾返回 nil → setStringValue(nil) 崩溃。
+void kme_float_pop_ex(const char *title, const char *detail, int state, const char *status_text);
+
 void kme_float_pop(const char *title, const char *detail) {
+  kme_float_pop_ex(title, detail, 2, NULL);
+}
+
+/// pop 可指定机器人状态：2 = 眨眼不足提醒（该眨眼了），4 = 休息预告（该休息了）。
+/// status_text 是 Rust 侧（panel-core 纯函数）算好的权威文案；NULL 时用本地兜底映射。
+void kme_float_pop_ex(const char *title, const char *detail, int state, const char *status_text) {
   NSString *titleStr = title ? [NSString stringWithUTF8String:title] : nil;
   NSString *detailStr = detail ? [NSString stringWithUTF8String:detail] : nil;
+  NSString *statusStr = status_text ? [NSString stringWithUTF8String:status_text] : nil;
   dispatch_async(dispatch_get_main_queue(), ^{
     KMEBuildPanel();
     if (!g_panel) return;
@@ -1135,7 +1173,7 @@ void kme_float_pop(const char *title, const char *detail) {
     if (![g_panel isVisible]) [g_panel orderFrontRegardless];
     KMESetExpanded(YES, YES);
     // 提醒态：机器人跳起挥手，展开保持 8 秒后自动收起
-    KMESetRobotState(2);
+    KMESetRobotStateText(state, statusStr);
     [g_collapseTimer invalidate];
     g_collapseTimer = [NSTimer scheduledTimerWithTimeInterval:8.0
                                                      target:[KMEActionTarget shared]
@@ -1160,10 +1198,20 @@ void kme_float_set_detect_enabled(int enabled) {
   });
 }
 
-/// 设置机器人状态：0 待机 / 1 检测中 / 2 提醒 / 3 休息
+/// 设置机器人状态：0 待机 / 1 检测中 / 2 提醒 / 3 休息（旧 ABI，spike 在用，
+/// 文案走本地兜底映射）。Tauri 版统一走 kme_float_set_state_ex。
 void kme_float_set_state(int state) {
   dispatch_async(dispatch_get_main_queue(), ^{
     KMEBuildPanel();
     KMESetRobotState(state);  // 内部统一更新展开徽标与收起态状态文字
+  });
+}
+
+/// 设置机器人状态并推送权威文案（panel-core 纯函数计算，Rust 单一真相）。
+void kme_float_set_state_ex(int state, const char *status_text) {
+  NSString *statusStr = status_text ? [NSString stringWithUTF8String:status_text] : nil;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    KMEBuildPanel();
+    KMESetRobotStateText(state, statusStr);
   });
 }

@@ -1,0 +1,8 @@
+[package]
+name = "panel-core"
+version = "0.1.0"
+edition = "2021"
+description = "护眼之伴悬浮面板状态机的纯函数核心：无窗口依赖，cargo test 全平台可跑"
+
+[lib]
+name = "panel_core"

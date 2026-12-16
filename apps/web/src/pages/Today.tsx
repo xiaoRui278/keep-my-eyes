@@ -27,9 +27,9 @@ export function Today({
   const [todayTrainings, setTodayTrainings] = useState(0);
   const [todayRests, setTodayRests] = useState(0);
   const continuousOn = settings.continuousBlinkEnabled && settings.cameraEnabled;
-  // 持续检测开启：显示 monitor 实时统计数（唯一权威，由 CameraMonitor 维护）；
-  // 未开启：显示训练/遮罩来源的眨眼数（诚实标注来源，不冒充日常实时监测）。
-  const displayBlinks = continuousOn ? liveBlinkCount : todayTrainBlinks;
+  // 今日眨眼 = 全来源总数（monitor 实时/历史 + 训练/遮罩来源）。
+  // 此前按检测开关切换数据源，开关一切换数字就从 102 跳到 0，像数据丢了。
+  const displayBlinks = liveBlinkCount + todayTrainBlinks;
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);

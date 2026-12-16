@@ -5,9 +5,10 @@ import { Overlay, OverlayHost, type RestOutcome } from "./components/Overlay";
 import { TrainingRunner, TrainingRunnerHost } from "./components/TrainingRunner";
 import { Today } from "./pages/Today";
 import { Trainings } from "./pages/Trainings";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { Stats } from "./pages/Stats";
 import { Settings } from "./pages/Settings";
-import { getAllRestSessions, saveDndRecord } from "./lib/db";
+import { getAllBlinkEvents, getAllRestSessions, saveDndRecord } from "./lib/db";
 import { notify } from "./lib/notify";
 import { useLowBlinkReminder } from "./lib/useLowBlinkReminder";
 import { CameraMonitor } from "./components/CameraMonitor";
@@ -20,6 +21,7 @@ import {
   shellOnRestApproaching,
   shellOnScheduleChanged,
   shellOverlayDone,
+  shellOverlayReady,
   shellShowFloating,
   shellSetDndConfig,
   shellSetInterval,
@@ -51,16 +53,61 @@ export function App() {
 }
 
 /** 遮罩窗口内容：Tauri 遮罩用；Web 模式不会走到这里。纯 UI，不碰摄像头。
- * 结束先播淡出动画再 invoke overlay_done（Rust 藏窗+重排）。 */
+ * 结束先播淡出动画再 invoke overlay_done（Rust 藏窗+重排）。
+ * 双屏部署：每块屏一个独立窗口，只有 overlay-0 权威落库/上报（其余纯展示），
+ * 否则一次休息存两条、skip_count 翻倍（2026-12-16 案例：今日休息 0→2）。 */
 function OverlayWindow() {
   const { setOverlayOpen, scheduleNext } = useAppStore();
+  const [isPrimary] = useState(() => {
+    if (!isDesktopShell()) return true;
+    try {
+      return getCurrentWebviewWindow().label === "overlay-0";
+    } catch {
+      return true;
+    }
+  });
   const [uiVisible, setUiVisible] = useState(true);
+  // 遮罩窗口复用（Rust 藏窗不销毁）：监听 overlay-shown 重置 UI 与倒计时起点，
+  // 否则第二轮遮罩是白屏（uiVisible 已 false）+ 倒计时过期的僵尸状态。
+  const [cycleKey, setCycleKey] = useState(0);
+  const [startAt, setStartAt] = useState(() => Date.now());
+  // 本轮是否被「另一屏已结束」的广播（overlay-closed）打断：被打断的窗口
+  // 不再上报 overlay_done（权威结果已由发起方携带，重复上报靠 Rust 幂等兜底）
+  const endedByRemote = useRef(false);
   // 淡出是异步的：先把结束结果存住，onExitComplete 时再带给 Rust 做权威计数
   const outcomeRef = useRef<RestOutcome | null>(null);
 
   // 遮罩窗口 body 透明，由 .overlay-surface 自带底色覆盖
   useEffect(() => {
     document.body.style.background = "transparent";
+    // 就绪握手：Rust 看门狗据此确认 webview 正常加载（白屏/加载失败超时自动回滚重试）
+    void shellOverlayReady();
+    if (!isDesktopShell()) return;
+    let off: (() => void) | null = null;
+    import("@tauri-apps/api/event").then(({ listen }) => {
+      listen<{ start_at: number }>("overlay-shown", (e) => {
+        outcomeRef.current = null;
+        endedByRemote.current = false;
+        setStartAt(e.payload.start_at);
+        setUiVisible(true);
+        setCycleKey((k) => k + 1);
+        void shellOverlayReady(); // 每轮遮罩都要重新握手
+      }).then((f) => (off = f));
+    });
+    let offClosed: (() => void) | null = null;
+    import("@tauri-apps/api/event").then(({ listen }) => {
+      // 任一屏结束休息（完成/跳过）→ 所有遮罩窗口统一淡出 UI。
+      // 非权威窗口没有自己的结束路径，若原生 hide 又被退全屏动画吞掉，
+      // 它会留在原地继续倒计时——此事件是它的唯一结束信号。
+      listen("overlay-closed", () => {
+        endedByRemote.current = true;
+        setUiVisible(false);
+      }).then((f) => (offClosed = f));
+    });
+    return () => {
+      off?.();
+      offClosed?.();
+    };
   }, []);
 
   const done = useCallback((outcome: RestOutcome) => {
@@ -71,15 +118,23 @@ function OverlayWindow() {
   return (
     <AnimatePresence
       onExitComplete={() => {
-        if (isDesktopShell()) {
-          void shellOverlayDone(outcomeRef.current?.completed ?? true);
-        } else {
+        // 被远端广播打断的窗口：本轮结果已由发起方上报，不重复上报
+        if (endedByRemote.current) return;
+        if (!isDesktopShell()) {
           setOverlayOpen(false);
           scheduleNext();
+          return;
         }
+        // 桌面：任意遮罩窗口的用户操作都触发 overlay_done——
+        // 用户可能点的是 overlay-1 的跳过按钮，此前非权威窗口上报被
+        // 门控拦掉，权威窗口只能等 20s 自然结束。Rust 幂等守卫保证
+        // 多窗口同时上报只生效第一次。
+        void shellOverlayDone(outcomeRef.current?.completed ?? true);
       }}
     >
-      {uiVisible ? <Overlay onDone={done} /> : null}
+      {uiVisible ? (
+        <Overlay key={cycleKey} onDone={done} authoritative={isPrimary} startAt={startAt} />
+      ) : null}
     </AnimatePresence>
   );
 }
@@ -182,19 +237,25 @@ function MainApp() {
     else void shellHideFloating();
   }, [desktop, settings.floatingEnabled]);
 
-  // 浮窗机器人状态：休息中 > 提醒 > 检测中 > 待机。
-  // 提醒态由原生 pop 自己设置并在 6 秒后回落，这里只负责常态三态。
+  // 浮窗机器人状态：休息中 > 休息预告 > 检测中 > 待机。
+  // 遮罩期状态 3 由 Rust 权威设置（桌面模式这里感知不到遮罩开关）；
+  // 预告期（到点前 30s）置状态 4「该休息了」——此前复用状态 2 显示「该眨眼了」，语义错误。
+  // nextReminderAt 入依赖：遮罩结束 Rust 重排后这里重跑，修正回检测中/待机。
   const monitorStatus = useAppStore((s) => s.monitorStatus);
+  const restApproaching = useAppStore((s) => s.restApproaching);
+  const nextReminderAt = useAppStore((s) => s.nextReminderAt);
   useEffect(() => {
     if (!desktop || !settings.floatingEnabled) return;
     if (overlayOpen) {
       void shellSetFloatingState(3); // 休息：闭眼打盹
+    } else if (restApproaching) {
+      void shellSetFloatingState(4); // 休息预告：琥珀提示
     } else if (monitorStatus === "running") {
       void shellSetFloatingState(1); // 检测中：呼吸摆天线
     } else {
       void shellSetFloatingState(0); // 待机：慢眨眼
     }
-  }, [desktop, settings.floatingEnabled, overlayOpen, monitorStatus]);
+  }, [desktop, settings.floatingEnabled, overlayOpen, monitorStatus, restApproaching, nextReminderAt]);
 
   // 实时检测开关 → 浮窗切换按钮（eye / eye.slash）。设置页与浮窗按钮共用同一设置项，
   // 无论从哪里改，这里都会把最新状态同步给原生按钮。
@@ -204,11 +265,23 @@ function MainApp() {
     void shellSetFloatingDetectEnabled(continuousBlinkEnabled);
   }, [desktop, continuousBlinkEnabled]);
 
-  // 浮窗数据格：今日实时眨眼数 + 今日休息数（休息落库后 dataVersion 递增触发刷新）
+  // 浮窗数据格：今日眨眼（全来源总数，与首页「今日眨眼」卡片同口径）
+  // + 今日休息数（休息落库后 dataVersion 递增触发刷新）
   const liveBlinkCount = useAppStore((s) => s.liveBlinkCount);
+  const trainBlinksRef = useRef(0);
+  useEffect(() => {
+    if (!desktop) return;
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    void getAllBlinkEvents().then((events) => {
+      trainBlinksRef.current = events.filter(
+        (e) => e.source !== "monitor" && e.timestamp >= start.getTime()
+      ).length;
+    });
+  }, [desktop, dataVersion]);
   useEffect(() => {
     if (!desktop || !settings.floatingEnabled) return;
-    void shellSetFloatingCount(liveBlinkCount);
+    void shellSetFloatingCount(liveBlinkCount + trainBlinksRef.current);
     const start = new Date();
     start.setHours(0, 0, 0, 0);
     void getAllRestSessions().then((rests) =>

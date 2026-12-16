@@ -13,3 +13,6 @@ vibe_images/
 # macOS 原生 spike 构建产物
 apps/macos-native/build/
 apps/web/tsconfig.tsbuildinfo
+
+# Rust 纯函数 crate 构建产物
+packages/panel-core/target/

@@ -1,10 +1,17 @@
 //! 原生悬浮轻提醒窗口：`FloatingPanel.m` 的 Rust FFI 封装。
 //! 窗口行为（贴顶、左右拖动、不抢焦点）全在 Objective-C 侧，Rust 只做
 //! 显示/隐藏调用与按钮回调（立即休息 / 关闭 / 打开主界面）。
+//!
+//! 状态语义权威在 panel-core（纯函数 + 单测）：这里持运行时，每次推送前
+//! 用纯函数决策；原生只渲染收到的状态与文案，不再自带映射表。
+//! 提醒态（该眨眼了/该休息了）的 6 秒回落由 `alert_tick()`（1s 节拍驱动）负责，
+//! 替代原生 drawRect 自管计时——「文案卡住不回落」的根治。
 
 use std::ffi::CString;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
+use std::time::{SystemTime, UNIX_EPOCH};
 
+use panel_core::{classify_status, status_text, PanelStatus, StatusCommand, ALERT_DURATION_MS};
 use tauri::{Emitter, Manager};
 
 unsafe extern "C" {
@@ -19,13 +26,49 @@ unsafe extern "C" {
     fn kme_float_show();
     fn kme_float_hide();
     fn kme_float_pop(title: *const std::ffi::c_char, detail: *const std::ffi::c_char);
+    fn kme_float_pop_ex(
+        title: *const std::ffi::c_char,
+        detail: *const std::ffi::c_char,
+        state: i32,
+        status_text: *const std::ffi::c_char,
+    );
     fn kme_float_set_state(state: i32);
+    fn kme_float_set_state_ex(state: i32, status_text: *const std::ffi::c_char);
     fn kme_float_set_count(count: i32);
     fn kme_float_set_rest_count(count: i32);
 }
 
 /// 按钮回调需要 AppHandle；setup 时存入，回调（主线程）里取用。
 static APP_HANDLE: OnceLock<tauri::AppHandle> = OnceLock::new();
+
+/// 面板状态运行时。`current` = 当前生效状态；`base` = 提醒态回落目标；
+/// `alert_until` = 提醒态到期时刻（unix ms），None 表示无进行中的提醒。
+/// 锁纪律：锁内只做决策，FFI 调用一律在锁外（原生 dispatch_async 虽不阻塞，
+/// 但锁内碰平台 API 是既有事故模式，统一规避）。
+struct PanelRuntime {
+    current: PanelStatus,
+    base: PanelStatus,
+    alert_until: Option<u64>,
+}
+
+static RUNTIME: Mutex<PanelRuntime> = Mutex::new(PanelRuntime {
+    current: PanelStatus::Standby,
+    base: PanelStatus::Standby,
+    alert_until: None,
+});
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
+
+/// 把状态推给原生渲染（状态枚举 + 权威文案一起推）。
+fn push_status(s: PanelStatus) {
+    let text = CString::new(status_text(s)).unwrap_or_default();
+    unsafe { kme_float_set_state_ex(s.as_i32(), text.as_ptr()) };
+}
 
 extern "C" fn on_rest_clicked() {
     // 复用主流程的「立即休息」：写权威状态 + 主线程派发遮罩。
@@ -61,7 +104,7 @@ extern "C" fn on_skip_clicked() {
 }
 
 extern "C" fn on_toggle_detect_clicked() {
-    // 点击浮窗状态徽标（待机/检测中）：前端翻转 continuousBlinkEnabled，
+    // 点击浮窗眼睛切换按钮：前端翻转 continuousBlinkEnabled，
     // CameraMonitor 随之启停摄像头，状态变化又回流到徽标文案，闭环。
     if let Some(app) = APP_HANDLE.get() {
         let _ = app.emit("floating-toggle-detect", ());
@@ -87,14 +130,89 @@ pub fn hide() {
 
 /// 有提醒时让浮窗展开显示文案（无人查看后原生侧自动收起）。
 pub fn pop(title: &str, detail: &str) {
-    let title = CString::new(title).unwrap_or_default();
-    let detail = CString::new(detail).unwrap_or_default();
-    unsafe { kme_float_pop(title.as_ptr(), detail.as_ptr()) };
+    pop_with_state(title, detail, PanelStatus::BlinkAlert.as_i32());
 }
 
-/// 机器人状态：0 待机 / 1 检测中 / 2 提醒 / 3 休息
+/// pop 可指定机器人状态：2 = 眨眼不足（该眨眼了）/ 4 = 休息预告（该休息了）。
+/// 提醒态同时注册进运行时，`alert_tick` 到期回落到基态。
+pub fn pop_with_state(title: &str, detail: &str, state: i32) {
+    let Some(s) = PanelStatus::from_i32(state) else { return };
+    let now = now_ms();
+    {
+        let mut rt = RUNTIME.lock().unwrap();
+        match classify_status(s) {
+            StatusCommand::StartAlert(_) => {
+                rt.current = s;
+                rt.alert_until = Some(now + ALERT_DURATION_MS);
+            }
+            StatusCommand::SetBase(_) => {
+                rt.current = s;
+                rt.base = s;
+                rt.alert_until = None;
+            }
+        }
+    }
+    let title = CString::new(title).unwrap_or_default();
+    let detail = CString::new(detail).unwrap_or_default();
+    let text = CString::new(status_text(s)).unwrap_or_default();
+    unsafe { kme_float_pop_ex(title.as_ptr(), detail.as_ptr(), s.as_i32(), text.as_ptr()) };
+}
+
+/// 机器人状态：0 待机 / 1 检测中 / 2 提醒(眨眼不足) / 3 休息 / 4 提醒(休息预告)。
+///
+/// 语义（panel-core::classify_status）：
+/// - 提醒态入站 → 启动/续期 6 秒提醒，基态不变；
+/// - 常态入站 → 更新基态；提醒进行中时**只更新基态不推送**——
+///   前端 effect 的常态推送不再打断提醒文案（此前文案互相覆盖的根因之一），
+///   到期由 alert_tick 回落到新基态。
 pub fn set_state(state: i32) {
-    unsafe { kme_float_set_state(state) };
+    let Some(s) = PanelStatus::from_i32(state) else { return };
+    let push: Option<PanelStatus> = {
+        let mut rt = RUNTIME.lock().unwrap();
+        let now = now_ms();
+        match classify_status(s) {
+            StatusCommand::StartAlert(_) => {
+                rt.current = s;
+                rt.alert_until = Some(now + ALERT_DURATION_MS);
+                Some(s)
+            }
+            StatusCommand::SetBase(b) => {
+                rt.base = b;
+                let alert_active = matches!(rt.alert_until, Some(t) if now < t) && rt.current.is_alert();
+                if alert_active {
+                    None // 提醒继续展示，只记住新基态
+                } else {
+                    rt.current = b;
+                    rt.alert_until = None;
+                    Some(b)
+                }
+            }
+        }
+    };
+    if let Some(s) = push {
+        push_status(s);
+    }
+}
+
+/// 1s 节拍调用：提醒态到期 → 回落基态并推送。
+/// 纯判定逻辑来自 panel-core::effective_status 的同一规则（回归测试覆盖）。
+pub fn alert_tick() {
+    let push: Option<PanelStatus> = {
+        let mut rt = RUNTIME.lock().unwrap();
+        let now = now_ms();
+        match rt.alert_until {
+            Some(t) if now >= t && rt.current.is_alert() => {
+                let base = rt.base;
+                rt.current = base;
+                rt.alert_until = None;
+                Some(base)
+            }
+            _ => None,
+        }
+    };
+    if let Some(s) = push {
+        push_status(s);
+    }
 }
 
 /// 实时检测开关状态（前端权威）：驱动浮窗 eye / eye.slash 切换图标。

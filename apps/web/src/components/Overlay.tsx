@@ -25,7 +25,17 @@ function overlayTheme(): "day" | "night" {
  * 规范内精致化：留白节奏、焦点呼吸、倒计时 Font Feature、长按进度反馈。
  * 20s 自然结束 = completed；跳过 = skipped（≥3 连续跳过后需长按确认）。
  */
-export function Overlay({ onDone }: { onDone: (outcome: RestOutcome) => void }) {
+export function Overlay({
+  onDone,
+  authoritative = true,
+  startAt,
+}: {
+  onDone: (outcome: RestOutcome) => void;
+  /** 是否为权威窗口：双屏时只有 overlay-0 落库休息会话（其余窗口纯展示防双计） */
+  authoritative?: boolean;
+  /** 本轮遮罩周期起点（epoch ms，Rust overlay-shown 事件下发）：双屏倒计时对齐 */
+  startAt?: number;
+}) {
   const [left, setLeft] = useState(OVERLAY_MS);
   const consecutiveSkips = useAppStore((s) => s.consecutiveSkips);
   const theme = useAppStore((s) => s.settings.theme);
@@ -34,7 +44,9 @@ export function Overlay({ onDone }: { onDone: (outcome: RestOutcome) => void }) 
   const holdTimer = useRef(0);
   const holdStart = useRef(0);
   const envTheme = useMemo(overlayTheme, []);
-  const t0 = useRef(performance.now());
+  // 周期起点统一用墙钟 epoch：Rust overlay-shown 事件对齐双屏起点；
+  // 组件按 cycleKey 重挂载，ref 初始值即本轮起点。
+  const t0 = useRef(startAt ?? Date.now());
   const doneOnce = useRef(false);
 
   // 桌面遮罩是独立窗口、store 不共享：必须自己订阅 Rust 的 skip-changed，
@@ -60,33 +72,36 @@ export function Overlay({ onDone }: { onDone: (outcome: RestOutcome) => void }) 
     (completed: boolean) => {
       if (doneOnce.current) return;
       doneOnce.current = true;
-      const durationSec = Math.max(1, Math.round((performance.now() - t0.current) / 1000));
+      const durationSec = Math.max(1, Math.round((Date.now() - t0.current) / 1000));
       const outcome: RestOutcome = { completed, durationSec };
 
-      // 完成/跳过都落库——这是"今日休息几次"最核心的习惯数据
-      void saveRestSession({
-        timestamp: Date.now(),
-        outcome: completed ? "completed" : "skipped",
-        durationSec,
-        source: isDesktopShell() ? "desktop" : "web",
-      }).then(() => {
-        // 桌面：Rust 广播给主窗口；Web：本窗口自定义事件
-        if (isDesktopShell()) {
-          void import("@tauri-apps/api/event").then(({ emit }) => emit("rest-changed"));
-        } else {
-          window.dispatchEvent(new Event("rest-changed"));
-        }
-      });
+      // 完成/跳过都落库——这是"今日休息几次"最核心的习惯数据。
+      // 非权威窗口（双屏的 overlay-1+）只做展示，绝不落库，防止一次休息存两条。
+      if (authoritative) {
+        void saveRestSession({
+          timestamp: Date.now(),
+          outcome: completed ? "completed" : "skipped",
+          durationSec,
+          source: isDesktopShell() ? "desktop" : "web",
+        }).then(() => {
+          // 桌面：Rust 广播给主窗口；Web：本窗口自定义事件
+          if (isDesktopShell()) {
+            void import("@tauri-apps/api/event").then(({ emit }) => emit("rest-changed"));
+          } else {
+            window.dispatchEvent(new Event("rest-changed"));
+          }
+        });
+      }
 
       onDone(outcome);
     },
-    [onDone]
+    [onDone, authoritative]
   );
 
   useEffect(() => {
     let raf = 0;
     const tick = () => {
-      const remain = OVERLAY_MS - (performance.now() - t0.current);
+      const remain = OVERLAY_MS - (Date.now() - t0.current);
       if (remain <= 0) {
         finish(true);
         return;

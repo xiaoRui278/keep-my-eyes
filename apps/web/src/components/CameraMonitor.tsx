@@ -22,14 +22,10 @@ export function CameraMonitor() {
   const lastHintAt = useRef(0);
   const distanceWindow = useRef<number[]>([]);
 
-  // liveBlinkCount 是「持续检测实时眨眼数」的唯一权威：只统计 source=monitor。
-  // 开启检测时从 DB 读今日 monitor 数作基线（覆盖上次会话），关闭则归零。
+  // liveBlinkCount 是「今日 monitor 来源眨眼数」的权威：开启检测时实时递增，
+  // 关闭时保留 DB 里的当日历史（不清零——关掉开关不该让今日数据消失）。
   // 关键：基线只算 monitor，绝不能把训练/遮罩来源的眨眼混进来。
   useEffect(() => {
-    if (!continuousBlinkEnabled) {
-      setLiveBlinkCount(0);
-      return;
-    }
     let cancelled = false;
     const start = new Date();
     start.setHours(0, 0, 0, 0);

@@ -12,6 +12,8 @@ tauri-build = { version = "2", features = [] }
 cc = "1"
 
 [dependencies]
+# 悬浮面板状态机纯函数核心（monorepo 共享 crate，单测在 CI 三平台跑）
+panel-core = { path = "../../../packages/panel-core" }
 tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-notification = "2"

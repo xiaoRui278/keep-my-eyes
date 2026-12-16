@@ -46,6 +46,17 @@ export async function shellGetSkipCount(): Promise<number> {
   }
 }
 
+/** 遮罩 webview 就绪握手（挂载即调）：Rust 看门狗据此识别白屏卡死并自动回滚重试 */
+export async function shellOverlayReady(): Promise<void> {
+  if (!isDesktopShell()) return;
+  try {
+    const { invoke } = await tauri();
+    await invoke("overlay_ready");
+  } catch (e) {
+    console.error("[keepmyeyes] overlay_ready invoke failed:", e);
+  }
+}
+
 export async function shellTriggerRestNow(): Promise<void> {
   if (!isDesktopShell()) return;
   const { invoke } = await tauri();
@@ -152,8 +163,8 @@ export async function shellPopFloating(title: string, detail: string): Promise<v
   await invoke("pop_floating_window", { title, detail });
 }
 
-/** 设置浮窗机器人状态：0 待机 / 1 检测中 / 2 提醒 / 3 休息 */
-export async function shellSetFloatingState(state: 0 | 1 | 2 | 3): Promise<void> {
+/** 设置浮窗机器人状态：0 待机 / 1 检测中 / 2 提醒(眨眼不足) / 3 休息 / 4 提醒(休息预告) */
+export async function shellSetFloatingState(state: 0 | 1 | 2 | 3 | 4): Promise<void> {
   if (!isDesktopShell()) return;
   const { invoke } = await tauri();
   await invoke("set_floating_state", { state });

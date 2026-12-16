@@ -8,6 +8,42 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+/// 日志落盘：GUI 进程由 LaunchServices 启动，stderr 直接丢失（2026-12-16 案例：
+/// 「到点不弹遮罩」因无任何现场日志排查了半天）。所有关键排程事件必须写文件，
+/// 路径 ~/Library/Logs/keepmyeyes/app.log。写失败静默（日志不应拖垮主流程）。
+fn klog(msg: &str) {
+    use std::io::Write;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static DISABLED: AtomicBool = AtomicBool::new(false);
+    if DISABLED.load(Ordering::Relaxed) {
+        return;
+    }
+    let path = match std::env::var("HOME") {
+        Ok(h) => std::path::PathBuf::from(h)
+            .join("Library/Logs/keepmyeyes/app.log"),
+        Err(_) => return,
+    };
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let ts = ScheduleState::now_ms();
+    let secs = ts / 1000;
+    let ms = ts % 1000;
+    let line = format!(
+        "[{secs:013}.{ms:03}] {msg}\n"
+    );
+    let ok = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .and_then(|mut f| f.write_all(line.as_bytes()))
+        .is_ok();
+    if !ok {
+        DISABLED.store(true, Ordering::Relaxed);
+    }
+    eprintln!("[keepmyeyes] {msg}");
+}
+
 /// 排程状态（Rust 权威，前端只读同步）
 struct ScheduleState {
     interval_min: u32,
@@ -28,6 +64,10 @@ struct ScheduleState {
     pre_notice_enabled: bool,
     /// 本轮周期是否已发过预告（每次重排后复位）
     approach_notified: bool,
+    /// 遮罩乐观置位的时间戳：看门狗据此检测「遮罩窗口一直没就绪」的卡死
+    overlay_shown_at: Option<u64>,
+    /// 遮罩 webview 是否已确认就绪（overlay_ready 命令置位）
+    overlay_confirmed: bool,
 }
 
 impl ScheduleState {
@@ -45,6 +85,8 @@ impl ScheduleState {
             skip_count: 0,
             pre_notice_enabled: true,
             approach_notified: false,
+            overlay_shown_at: None,
+            overlay_confirmed: false,
         }
     }
 
@@ -88,6 +130,40 @@ fn tick_due_phase(handle: &AppHandle) {
     let state: State<Mutex<ScheduleState>> = handle.state();
     let mut s = state.lock().unwrap();
     if s.overlay_open || s.paused_until.is_some() {
+        // 看门狗：遮罩乐观置位后 webview 若始终未就绪（白屏/加载失败/JS 崩），
+        // 没人调 overlay_done，overlay_open 永远为 true → 「再也不弹遮罩」。
+        // 超时未确认即回滚重排，1 分钟后重试（2026-12-16 卡死案例的根治）。
+        if s.overlay_open {
+            if let Some(shown_at) = s.overlay_shown_at {
+                let now = ScheduleState::now_ms();
+                let elapsed = now.saturating_sub(shown_at);
+                // 看门狗 A：webview 未就绪（白屏/加载失败/JS 崩）→ 10s 回滚
+                // 看门狗 B：已就绪但 3 分钟未结束（遮罩最长 20s + 长按余量，
+                //   webview 冻结等异常）→ 强制回滚，绝不无限期遮屏
+                let stuck = if !s.overlay_confirmed {
+                    elapsed > 10_000
+                } else {
+                    elapsed > 180_000
+                };
+                if stuck {
+                    klog(&format!(
+                        "WATCHDOG: overlay stuck {}ms (confirmed={}), rolling back",
+                        elapsed, s.overlay_confirmed
+                    ));
+                    s.overlay_open = false;
+                    s.overlay_shown_at = None;
+                    s.overlay_confirmed = false;
+                    s.next_at = Some(now + 60_000);
+                    emit_schedule(handle, &s);
+                }
+            } else {
+                // overlay_open=true 却没有 shown_at（旧代码路径遗留/异常），直接复位防卡死
+                klog("WATCHDOG: overlay_open without shown_at, resetting");
+                s.overlay_open = false;
+                s.next_at = Some(ScheduleState::now_ms() + 60_000);
+                emit_schedule(handle, &s);
+            }
+        }
         return;
     }
     let due = match s.next_at {
@@ -145,6 +221,9 @@ fn tick_due_phase(handle: &AppHandle) {
     if let Some(reason) = reason {
         if !s.postponed_once {
             s.postponed_once = true;
+            klog(&format!(
+                "dnd suppressed this round: reason={reason} app={fg_app}"
+            ));
             let _ = handle.emit(
                 "dnd-suppressed",
                 serde_json::json!({
@@ -155,13 +234,21 @@ fn tick_due_phase(handle: &AppHandle) {
             );
         }
         s.next_at = Some(ScheduleState::now_ms() + 60_000);
+        // 关键：顺延后必须同步前端，否则倒计时冻结在旧时间点（卡「即将休息」）
+        emit_schedule(handle, &s);
         return;
     }
-    eprintln!("[keepmyeyes] timer due, showing overlay");
+    klog("timer due, showing overlay");
     s.postponed_once = false;
     // 乐观置位防重入：建窗期间每秒 tick 不得再次派发
     s.overlay_open = true;
+    s.overlay_shown_at = Some(ScheduleState::now_ms());
+    s.overlay_confirmed = false;
     s.next_at = None;
+    // 浮窗机器人同步进「休息中」：桌面模式主窗口 overlayOpen 恒为 false，
+    // 前端的状态同步 effect 无法感知遮罩开关，状态展示由 Rust 权威驱动
+    #[cfg(target_os = "macos")]
+    platform::floating::set_state(3);
     dispatch_show_overlay(handle);
 }
 
@@ -217,12 +304,14 @@ fn dispatch_show_overlay(handle: &AppHandle) {
     let h = handle.clone();
     let _ = handle.run_on_main_thread(move || {
         if let Err(e) = show_overlay(&h) {
-            eprintln!("[keepmyeyes] show_overlay FAILED: {e}");
+            klog(&format!("show_overlay FAILED: {e}"));
             // 关键：弹出失败必须回滚乐观置位并重排，否则 overlay_open 永远为
             // true，tick 认为遮罩开着——「再也不弹遮罩」的卡死根因。
             let state: State<Mutex<ScheduleState>> = h.state();
             let mut s = state.lock().unwrap();
             s.overlay_open = false;
+            s.overlay_shown_at = None;
+            s.overlay_confirmed = false;
             s.next_at = Some(ScheduleState::now_ms() + 60_000);
             emit_schedule(&h, &s);
         }
@@ -253,8 +342,20 @@ fn show_overlay(app: &AppHandle) -> Result<(), String> {
             .map_err(|e| e.to_string())?
             .ok_or("no primary monitor")?]
     } else {
-        app.available_monitors().map_err(|e| e.to_string())?
+        let mut v = app.available_monitors().map_err(|e| e.to_string())?;
+        if v.is_empty() {
+            // macOS 偶发：显示器重配/唤醒瞬间 available_monitors() 返回空，
+            // 会得到「overlay shown on 0 screen(s)」+ 看门狗连环回滚。回退主屏。
+            klog("available_monitors() empty, falling back to primary monitor");
+            if let Some(p) = app.primary_monitor().map_err(|e| e.to_string())? {
+                v.push(p);
+            }
+        }
+        v
     };
+    if targets.is_empty() {
+        return Err("no monitors available".into());
+    }
     let wins = sync_overlay_windows(app, &targets)?;
     for win in &wins {
         let _ = win.set_decorations(false);
@@ -265,7 +366,18 @@ fn show_overlay(app: &AppHandle) -> Result<(), String> {
     if let Some(w) = wins.first() {
         let _ = w.set_focus();
     }
+    // 广播遮罩周期开始：遮罩窗口复用（不销毁重建），各窗口监听此事件
+    // 重置 UI 与倒计时起点（双屏对齐），否则第二轮遮罩是白屏/已过期状态。
+    let _ = app.emit(
+        "overlay-shown",
+        serde_json::json!({ "start_at": ScheduleState::now_ms() }),
+    );
     eprintln!("[keepmyeyes] overlay shown on {} screen(s)", wins.len());
+    klog(&format!(
+        "overlay shown on {} screen(s): {:?}",
+        wins.len(),
+        wins.iter().map(|w| w.label()).collect::<Vec<_>>()
+    ));
     Ok(())
 }
 
@@ -282,19 +394,33 @@ fn hide_overlay(app: &AppHandle) -> Result<(), String> {
             let label2 = label.clone();
             std::thread::spawn(move || {
                 let app2 = w2.app_handle().clone();
-                for attempt in 1..=5u32 {
-                    std::thread::sleep(std::time::Duration::from_millis(200));
+                // 重试窗 3s（10×300ms）：全屏退场动画 + 切空间约 0.7~1.5s，
+                // 旧版 5×200ms 经常不够，被吞后窗口留在原地继续倒计时。
+                for attempt in 1..=10u32 {
+                    std::thread::sleep(std::time::Duration::from_millis(300));
                     let w3 = w2.clone();
                     let label3 = label2.clone();
                     let _ = app2.run_on_main_thread(move || {
                         if w3.is_visible().unwrap_or(true) {
+                            // 多次仍可见 = hide 被退全屏动画吞住：先退全屏再藏
+                            if attempt >= 3 {
+                                let _ = w3.set_fullscreen(false);
+                            }
                             let _ = w3.hide();
-                            eprintln!("[keepmyeyes] hide {label3} retry #{attempt}");
-                        } else {
+                            klog(&format!("hide {label3} retry #{attempt}"));
+                        } else if attempt == 1 {
+                            // 已藏好：清理全屏态，供下一轮遮罩复用
                             let _ = w3.set_fullscreen(false);
                         }
                     });
                 }
+                let w3 = w2.clone();
+                let label3 = label2.clone();
+                let _ = app2.run_on_main_thread(move || {
+                    if w3.is_visible().unwrap_or(false) {
+                        klog(&format!("hide {label3} FAILED after 10 retries, still visible"));
+                    }
+                });
             });
             eprintln!("[keepmyeyes] hide {label}: immediate hide={r_hide:?}");
         }
@@ -411,10 +537,25 @@ fn overlay_done(
     completed: bool,
 ) -> Result<(), String> {
     eprintln!("[keepmyeyes] overlay_done invoked, completed={}", completed);
+    klog(&format!("overlay done, completed={completed}"));
     let mut s = state.lock().unwrap();
+    // 幂等守卫：双屏各有一个遮罩窗口，都会调 overlay_done（2026-12-16 案例：
+    // 一次休息 skip_count +2、重排两次）。第一轮处理完后后续调用直接忽略。
+    if !s.overlay_open {
+        return Ok(());
+    }
     // hide 必须主线程执行（命令线程直接碰窗口会死锁——倒计时卡死/跳过无响应的根因）
+    // 先广播 overlay-closed 再藏窗：非权威窗口（overlay-1+）没有自己的结束路径，
+    // 收到此事件即淡出 UI——否则原生 hide 被退全屏动画吞掉时它会留在原地继续倒计时。
+    let _ = app.emit("overlay-closed", ());
     dispatch_hide_overlay(&app);
     s.overlay_open = false;
+    s.overlay_shown_at = None;
+    s.overlay_confirmed = false;
+    // 浮窗机器人离开「休息中」：由 Rust 权威复位到「检测中」。
+    // 若实际未开检测，前端下一次状态同步会修正为「待机」。
+    #[cfg(target_os = "macos")]
+    platform::floating::set_state(1);
     // 连续跳过计数：完成休息清零，跳过 +1；emit 给主窗口和遮罩窗口做长按阈值判断。
     // 修复：此前无论完成/跳过都恒清零，桌面模式"连续跳过≥3需长按"永远不触发。
     s.skip_count = if completed { 0 } else { s.skip_count.saturating_add(1) };
@@ -430,6 +571,19 @@ fn overlay_done(
 #[tauri::command]
 fn get_skip_count(state: State<'_, Mutex<ScheduleState>>) -> Result<u32, String> {
     Ok(state.lock().unwrap().skip_count)
+}
+
+/// 遮罩 webview 就绪握手：OverlayWindow 挂载后调用。
+/// 看门狗据此区分「正常休息中」和「webview 白屏卡死」——后者超时自动回滚重排。
+#[tauri::command]
+fn overlay_ready(app: AppHandle, state: State<'_, Mutex<ScheduleState>>) -> Result<(), String> {
+    let mut s = state.lock().unwrap();
+    if s.overlay_open && !s.overlay_confirmed {
+        s.overlay_confirmed = true;
+        klog("overlay webview ready (handshake confirmed)");
+        let _ = app.emit("overlay-ready", ());
+    }
+    Ok(())
 }
 
 /// 跳过本轮休息（预告期/浮窗/首页入口）：计一次连续跳过并立刻重排。
@@ -577,8 +731,13 @@ fn trigger_rest_now(
         return Ok(());
     }
     s.overlay_open = true;
+    s.overlay_shown_at = Some(ScheduleState::now_ms());
+    s.overlay_confirmed = false;
     s.next_at = None;
     drop(s);
+    klog("rest now triggered, showing overlay");
+    #[cfg(target_os = "macos")]
+    platform::floating::set_state(3);
     // 命令可能在主线程（托盘）或异步线程（前端 invoke）——统一主线程派发，不等待
     dispatch_show_overlay(&app);
     Ok(())
@@ -626,6 +785,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             set_reminder_interval,
             overlay_done,
+            overlay_ready,
             get_skip_count,
             pause_reminders,
             resume_reminders,
@@ -648,6 +808,7 @@ pub fn run() {
             set_floating_rest_count
         ])
         .setup(|app| {
+            klog("app starting up");
             // macOS：初始化原生浮窗 FFI（注册按钮回调 + 保存 AppHandle）
             #[cfg(target_os = "macos")]
             platform::floating::init(app.handle().clone());
@@ -706,6 +867,9 @@ pub fn run() {
                 let mut tick_count: u64 = 0;
                 loop {
                     tokio::time::sleep(Duration::from_secs(1)).await;
+                    // 浮窗提醒态到期回落（panel-core 纯函数语义，独立于排程锁）
+                    #[cfg(target_os = "macos")]
+                    platform::floating::alert_tick();
                     let state: State<Mutex<ScheduleState>> = handle.state();
                     let mut s = state.lock().unwrap();
                     tick_count += 1;
@@ -733,14 +897,16 @@ pub fn run() {
                             let now = ScheduleState::now_ms();
                             if !s.approach_notified && t > now && t - now <= 30_000 {
                                 s.approach_notified = true;
+                                klog(&format!("rest approaching, due in {}ms", t - now));
                                 let _ = handle.emit(
                                     "rest-approaching",
                                     serde_json::json!({ "next_at": t }),
                                 );
                                 #[cfg(target_os = "macos")]
-                                platform::floating::pop(
+                                platform::floating::pop_with_state(
                                     "快到休息时间了",
                                     "稍后开始 20 秒远眺；正在忙可以跳过这次",
+                                    4, // 休息预告：该休息了（不是该眨眼了）
                                 );
                             }
                         }

@@ -12,6 +12,11 @@
 //  - 贴屏幕工作区顶部；展开/收起顶边固定、中心 X 恒定
 //  - 弹簧补间 easeOutBack；机器人 0.12s 一帧；垂降 60fps
 
+// windows.h 默认定义 min/max 宏，会与 std::min/std::max 冲突
+// （MSVC 下展开成 std::(((a)<(b))?...) 触发 C2589；mingw 默认不定义故本地未暴露）
+#ifndef NOMINMAX
+#define NOMINMAX 1
+#endif
 #include <windows.h>
 #include <gdiplus.h>
 

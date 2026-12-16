@@ -17,15 +17,19 @@ import {
   shellGetSchedule,
   shellHideFloating,
   shellOnFloatingEvent,
+  shellOnRestApproaching,
   shellOnScheduleChanged,
   shellOverlayDone,
   shellShowFloating,
   shellSetDndConfig,
   shellSetInterval,
   shellSetRemindersEnabled,
+  shellSetPreNotice,
   shellSetFloatingState,
   shellSetFloatingCount,
   shellSetFloatingRestCount,
+  shellSkipRest,
+  shellPostponeRest,
   shellTriggerRestNow,
 } from "./lib/shell";
 import { useAppStore } from "./store";
@@ -110,16 +114,27 @@ function MainApp() {
     el.classList.toggle("light", settings.theme === "light");
   }, [settings.theme]);
 
-  // 桌面模式：排程权威在 Rust——拉快照 + 订阅变化 + 间隔设置回推
+  // 桌面模式：排程权威在 Rust——事件即时更新 + 3s 轮询兜底。
+  // 只靠事件会在启动时序竞态下永久丢状态：挂载时 get_schedule 快照可能
+  // 取到 next_at=null（Rust 首个 tick 尚未排程），而设置回推触发的
+  // schedule-changed 事件又可能早于监听器异步注册完成被丢失——
+  // 之后没有任何重试，倒计时永远显示「—」。轮询兜底保证 ≤3s 内自愈。
   useEffect(() => {
     if (!desktop) return;
-    shellGetSchedule().then((s) => {
-      if (s) useAppStore.getState().syncSchedule(s.next_at);
-    });
+    const pull = () => {
+      void shellGetSchedule().then((s) => {
+        if (s) useAppStore.getState().syncSchedule(s.next_at);
+      });
+    };
+    pull();
+    const poll = setInterval(pull, 3000);
     const un = shellOnScheduleChanged((s) => {
       useAppStore.getState().syncSchedule(s.next_at);
+      // 排程快照变化（跳过/延后重排、遮罩打开 next_at=null）都意味着预告期结束
+      useAppStore.getState().setRestApproaching(false);
     });
     return () => {
+      clearInterval(poll);
       un.then((f) => f());
     };
   }, [desktop]);
@@ -133,6 +148,26 @@ function MainApp() {
     if (!desktop) return;
     void shellSetRemindersEnabled(settings.reminderEnabled);
   }, [desktop, settings.reminderEnabled]);
+
+  // 休息预告开关同步（预告期给用户跳过/延后的窗口，而不是到点硬弹遮罩）
+  useEffect(() => {
+    if (!desktop) return;
+    void shellSetPreNotice(settings.preNoticeEnabled);
+  }, [desktop, settings.preNoticeEnabled]);
+
+  // 休息预告：Rust 到点前 30s 触发；遮罩弹出时自动复位
+  useEffect(() => {
+    if (!desktop) return;
+    let off: (() => void) | null = null;
+    void shellOnRestApproaching(() => {
+      useAppStore.getState().setRestApproaching(true);
+    }).then((fn) => (off = fn));
+    return () => off?.();
+  }, [desktop]);
+
+  useEffect(() => {
+    if (overlayOpen) useAppStore.getState().setRestApproaching(false);
+  }, [overlayOpen]);
 
   useEffect(() => {
     if (!desktop) return;
@@ -172,16 +207,42 @@ function MainApp() {
     );
   }, [desktop, settings.floatingEnabled, liveBlinkCount, dataVersion]);
 
-  // 原生浮窗按钮：「立即休息」走与首页同一入口；「关闭」同步关掉设置开关
+  /** 跳过本轮休息：桌面走 Rust 权威（计数+重排），Web 本地计数并重排 */
+  const skipRest = useCallback(() => {
+    if (isDesktopShell()) {
+      void shellSkipRest();
+    } else {
+      const { consecutiveSkips } = useAppStore.getState();
+      useAppStore.setState({ consecutiveSkips: consecutiveSkips + 1 });
+      scheduleNext();
+    }
+    useAppStore.getState().setRestApproaching(false);
+  }, [scheduleNext]);
+
+  /** 延后本轮休息 5 分钟：不计跳过，新时间点前仍会预告 */
+  const postponeRest = useCallback(() => {
+    if (isDesktopShell()) {
+      void shellPostponeRest(5);
+    } else {
+      const { nextReminderAt } = useAppStore.getState();
+      if (nextReminderAt) {
+        useAppStore.setState({ nextReminderAt: nextReminderAt + 5 * 60_000 });
+      }
+    }
+    useAppStore.getState().setRestApproaching(false);
+  }, []);
+
+  // 原生浮窗按钮：「立即休息」「跳过这次」走权威入口；「关闭」同步关掉设置开关
   useEffect(() => {
     if (!desktop) return;
     let off: (() => void) | null = null;
     void shellOnFloatingEvent((event) => {
       if (event === "rest-now") void shellTriggerRestNow();
+      else if (event === "skip") void skipRest();
       else useAppStore.getState().updateSettings({ floatingEnabled: false });
     }).then((fn) => (off = fn));
     return () => off?.();
-  }, [desktop]);
+  }, [desktop, skipRest]);
 
   // Rust 权威跳过计数 → 主窗口 UI（长按确认阈值判断用）
   useEffect(() => {
@@ -214,14 +275,24 @@ function MainApp() {
     if (useAppStore.getState().nextReminderAt == null) scheduleNext();
   }, [desktop, scheduleNext]);
 
-  // 提醒定时器：1s 轮询——仅 Web 模式（桌面模式 Rust 定时器直接弹遮罩窗口）
+  // 提醒定时器：1s 轮询——仅 Web 模式（桌面模式 Rust 定时器直接弹遮罩窗口）。
+  // 开启预告时：到点前 30s 先进入预告期（首页可跳过/延后），到点无人处理才弹遮罩。
   useEffect(() => {
     if (desktop) return;
     const timer = setInterval(() => {
-      const { nextReminderAt, overlayOpen: open, settings: s } = useAppStore.getState();
+      const st = useAppStore.getState();
+      const { nextReminderAt, overlayOpen: open, settings: s, restApproaching } = st;
       if (!s.reminderEnabled || open || !nextReminderAt) return;
       if (runningTraining) return; // 训练中不打扰
-      if (Date.now() >= nextReminderAt) setOverlayOpen(true);
+      const remain = nextReminderAt - Date.now();
+      if (s.preNoticeEnabled && remain > 0 && remain <= 30_000 && !restApproaching) {
+        st.setRestApproaching(true);
+        return;
+      }
+      if (Date.now() >= nextReminderAt) {
+        st.setRestApproaching(false);
+        setOverlayOpen(true);
+      }
     }, 1000);
     return () => clearInterval(timer);
   }, [desktop, setOverlayOpen, runningTraining]);
@@ -303,6 +374,8 @@ function MainApp() {
             dataVersion={dataVersion}
             onRestNow={restNow}
             onOpenTrainings={() => setTab("trainings")}
+            onSkipRest={skipRest}
+            onPostponeRest={postponeRest}
           />
         )}
         {tab === "trainings" && (

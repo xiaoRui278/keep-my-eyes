@@ -88,6 +88,12 @@ export function Settings() {
           desc="到点弹出全屏遮罩，提醒远眺 20 秒"
           control={<Toggle checked={settings.reminderEnabled} onChange={(v) => updateSettings({ reminderEnabled: v })} />}
         />
+        <SettingRow
+          icon="sparkles"
+          title="休息预告"
+          desc="到点前 30 秒提前提示，可选择跳过这次或延后 5 分钟，而不是突然弹出遮罩"
+          control={<Toggle checked={settings.preNoticeEnabled} onChange={(v) => updateSettings({ preNoticeEnabled: v })} />}
+        />
         <div className="pt-4">
           <div className="mb-2 flex items-center justify-between text-sm">
             <span className="flex items-center gap-2 text-muted">
@@ -97,15 +103,15 @@ export function Settings() {
           </div>
           <input
             type="range"
-            min={5}
+            min={1}
             max={60}
-            step={5}
+            step={1}
             value={settings.intervalMin}
             onChange={(e) => updateSettings({ intervalMin: +e.target.value })}
             className="w-full accent-accent"
           />
           <div className="mt-1 flex justify-between text-[10px] text-muted">
-            <span>5 分钟</span><span>60 分钟</span>
+            <span>1 分钟</span><span>60 分钟</span>
           </div>
         </div>
       </Card>

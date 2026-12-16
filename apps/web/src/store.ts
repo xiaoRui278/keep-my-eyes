@@ -32,6 +32,8 @@ export interface Settings {
   warmCompressIntervalMin: number;
   /** 悬浮轻提醒（实验性）：可拖动的小浮窗，默认关闭 */
   floatingEnabled: boolean;
+  /** 休息预告：到点前 30 秒提前提醒，可跳过/延后（默认开） */
+  preNoticeEnabled: boolean;
 }
 
 export type MonitorStatus = "idle" | "starting" | "running" | "no-camera" | "error";
@@ -53,6 +55,9 @@ interface AppState {
   scheduleNext: () => void;
   /** 连续跳过次数（完成休息/训练则清零）——≥3 次跳过需长按确认 */
   consecutiveSkips: number;
+  /** 休息预告期：到点前 30 秒置位，跳过/延后/遮罩弹出时复位 */
+  restApproaching: boolean;
+  setRestApproaching: (v: boolean) => void;
   /** 桌面模式：Rust 排程快照同步入口（Web 模式不使用） */
   syncSchedule: (nextAt: number | null) => void;
 }
@@ -77,6 +82,7 @@ export const useAppStore = create<AppState>()(
         warmCompressEnabled: false,
         warmCompressIntervalMin: 120,
         floatingEnabled: false,
+        preNoticeEnabled: true,
       },
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
       liveBlinkCount: 0,
@@ -98,6 +104,8 @@ export const useAppStore = create<AppState>()(
       },
       syncSchedule: (nextAt) => set({ nextReminderAt: nextAt }),
       consecutiveSkips: 0,
+      restApproaching: false,
+      setRestApproaching: (v) => set({ restApproaching: v }),
     }),
     {
       name: "keepmyeyes-settings",

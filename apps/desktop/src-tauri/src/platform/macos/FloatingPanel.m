@@ -26,6 +26,7 @@ static NSString *const kOffsetKey = @"kme_floating_horizontal_offset";
 
 static void (*g_on_rest)(void) = NULL;
 static void (*g_on_close)(void) = NULL;
+static void (*g_on_skip)(void) = NULL;
 static void (*g_on_open_main)(void) = NULL;
 
 static NSPanel *g_panel = nil;
@@ -153,6 +154,9 @@ static void KMESetExpanded(BOOL expanded, BOOL animated);
 }
 - (void)onOpenMain {
   if (g_on_open_main) g_on_open_main();
+}
+- (void)onSkip {
+  if (g_on_skip) g_on_skip();
 }
 - (void)collapseIfIdle {
   if (!g_panel || !g_expanded) return;
@@ -801,11 +805,12 @@ static void KMEBuildExpandedContent(CGFloat w, CGFloat h) {
   // 分隔线 ②（数据区 / 按钮区）
   [g_expandedBox addSubview:KMEHairline(NSMakeRect(16, statY - 2, w - 32, 1))];
 
-  // ── 底部按钮区 y∈[10,38]（打开主界面 / 立即休息 / 关闭）──
-  CGFloat bx = w - 3 * 30.0 - 6.0;
+  // ── 底部按钮区 y∈[10,38]（打开主界面 / 立即休息 / 跳过这次 / 关闭）──
+  CGFloat bx = w - 4 * 30.0 - 6.0;
   [g_expandedBox addSubview:KMEButton(@"macwindow", @selector(onOpenMain), NSMakeRect(bx, 12, 26, 26))];
   [g_expandedBox addSubview:KMEButton(@"cup.and.saucer", @selector(onRest), NSMakeRect(bx + 30, 12, 26, 26))];
-  [g_expandedBox addSubview:KMEButton(@"xmark", @selector(onClose), NSMakeRect(bx + 60, 12, 26, 26))];
+  [g_expandedBox addSubview:KMEButton(@"forward.end", @selector(onSkip), NSMakeRect(bx + 60, 12, 26, 26))];
+  [g_expandedBox addSubview:KMEButton(@"xmark", @selector(onClose), NSMakeRect(bx + 90, 12, 26, 26))];
   // 左下角小字提示
   NSTextField *hint = KMELabel(@"20-20-20 · 每 20 分钟远眺 20 秒", 10, NO,
                                [NSColor colorWithCalibratedWhite:0.58 alpha:1.0],
@@ -874,10 +879,11 @@ static void KMEBuildPanel(void) {
 
 #pragma mark - C ABI（Rust FFI）
 
-void kme_float_init(void (*on_rest)(void), void (*on_close)(void), void (*on_open_main)(void)) {
+void kme_float_init(void (*on_rest)(void), void (*on_close)(void), void (*on_open_main)(void), void (*on_skip)(void)) {
   g_on_rest = on_rest;
   g_on_close = on_close;
   g_on_open_main = on_open_main;
+  g_on_skip = on_skip;
 }
 
 /// 更新今日眨眼数（收起态右侧 + 展开态数据格）
@@ -922,12 +928,17 @@ void kme_float_hide(void) {
 }
 
 /// 有提醒时展开，并在无人查看后自动收起。title/detail 可为 NULL。
+/// 关键：C 字符串必须在**同步段**先转成 NSString——调用方（Rust）的 CString
+/// 是栈上临时，pop 返回即释放；异步 block 里再用就是悬垂指针，曾导致
+/// stringWithUTF8String 读到垃圾返回 nil → setStringValue(nil) 崩溃。
 void kme_float_pop(const char *title, const char *detail) {
+  NSString *titleStr = title ? [NSString stringWithUTF8String:title] : nil;
+  NSString *detailStr = detail ? [NSString stringWithUTF8String:detail] : nil;
   dispatch_async(dispatch_get_main_queue(), ^{
     KMEBuildPanel();
     if (!g_panel) return;
-    if (title) [g_titleLabel setStringValue:[NSString stringWithUTF8String:title]];
-    if (detail) [g_detailLabel setStringValue:[NSString stringWithUTF8String:detail]];
+    if (titleStr) [g_titleLabel setStringValue:titleStr];
+    if (detailStr) [g_detailLabel setStringValue:detailStr];
     if (![g_panel isVisible]) [g_panel orderFrontRegardless];
     KMESetExpanded(YES, YES);
     // 提醒态：机器人跳起挥手，展开保持 8 秒后自动收起

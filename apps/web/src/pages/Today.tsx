@@ -10,12 +10,16 @@ export function Today({
   dataVersion,
   onRestNow,
   onOpenTrainings,
+  onSkipRest,
+  onPostponeRest,
 }: {
   dataVersion: number;
   onRestNow: () => void;
   onOpenTrainings: () => void;
+  onSkipRest: () => void;
+  onPostponeRest: () => void;
 }) {
-  const { nextReminderAt, settings, overlayOpen, consecutiveSkips } = useAppStore();
+  const { nextReminderAt, settings, overlayOpen, consecutiveSkips, restApproaching } = useAppStore();
   const liveBlinkCount = useAppStore((s) => s.liveBlinkCount);
   const monitorStatus = useAppStore((s) => s.monitorStatus);
   const [now, setNow] = useState(Date.now());
@@ -66,6 +70,8 @@ export function Today({
   const intervalMs = settings.intervalMin * 60_000;
   const progress = remainMs != null ? Math.min(1, Math.max(0, 1 - remainMs / intervalMs)) : 0;
   const circumference = 2 * Math.PI * 84;
+  // 预告期：到点前 30 秒（桌面由 Rust 事件置位，Web 由轮询置位）
+  const approaching = restApproaching && !overlayOpen && settings.reminderEnabled;
 
   const greeting = useMemo(() => {
     const h = new Date().getHours();
@@ -80,10 +86,17 @@ export function Today({
     ? "休息中"
     : !settings.reminderEnabled
       ? "已暂停"
-      : remainMs != null && remainMs < 60_000
-        ? `${Math.max(1, Math.ceil(remainMs / 1000))}`
-        : `${Math.max(0, Math.ceil((remainMs ?? 0) / 60_000))}`;
-  const countdownUnit = overlayOpen || !settings.reminderEnabled ? "" : remainMs != null && remainMs < 60_000 ? "秒" : "分钟";
+      : remainMs == null
+        ? "—" // 未排程（遮罩打开/暂停中），不显示误导性的 0
+        : approaching || remainMs < 60_000
+          ? `${Math.max(1, Math.ceil(remainMs / 1000))}`
+          : `${Math.max(0, Math.ceil(remainMs / 60_000))}`;
+  const countdownUnit =
+    overlayOpen || !settings.reminderEnabled || remainMs == null
+      ? ""
+      : approaching || remainMs < 60_000
+        ? "秒"
+        : "分钟";
 
   const R = 84;
   const SZ = 200;
@@ -103,7 +116,7 @@ export function Today({
                 cy={SZ / 2}
                 r={R}
                 fill="none"
-                stroke="var(--color-accent)"
+                stroke={approaching ? "var(--color-warn)" : "var(--color-accent)"}
                 strokeWidth="10"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
@@ -118,8 +131,14 @@ export function Today({
                 </span>
                 {countdownUnit && <span className="text-sm text-muted">{countdownUnit}</span>}
               </div>
-              <span className="mt-2 text-[11px] tracking-wide text-muted">
-                {overlayOpen ? "正在远眺" : settings.reminderEnabled ? "距离下次休息" : "提醒已关闭"}
+              <span className={`mt-2 text-[11px] tracking-wide ${approaching ? "text-warn" : "text-muted"}`}>
+                {overlayOpen
+                  ? "正在远眺"
+                  : approaching
+                    ? "即将休息"
+                    : settings.reminderEnabled
+                      ? "距离下次休息"
+                      : "提醒已关闭"}
               </span>
             </div>
           </div>
@@ -143,6 +162,33 @@ export function Today({
           </div>
         </div>
       </Card>
+
+      {/* 预告期操作条：到点前 30 秒出现——把选择权交给用户，而不是到点硬弹遮罩 */}
+      {approaching && (
+        <Card className="!p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-panel2 text-warn">
+                <Icon name="bell" size={16} />
+              </span>
+              <div>
+                <p className="text-sm font-medium">马上就要休息了</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                  正在忙？跳过这一次或稍后再休息，由你决定。
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-2.5">
+              <Button variant="ghost" icon="clock" onClick={onPostponeRest}>
+                延后 5 分钟
+              </Button>
+              <Button variant="ghost" icon="chevron-right" onClick={onSkipRest}>
+                跳过这次
+              </Button>
+            </div>
+          </div>
+        </Card>
+      )}
 
       {/* 数据速览：休息次数来自遮罩落库，100% 可靠；眨眼来自摄像头检测 */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -12,6 +12,7 @@ unsafe extern "C" {
         on_rest: extern "C" fn(),
         on_close: extern "C" fn(),
         on_open_main: extern "C" fn(),
+        on_skip: extern "C" fn(),
     );
     fn kme_float_show();
     fn kme_float_hide();
@@ -50,11 +51,18 @@ extern "C" fn on_open_main_clicked() {
     }
 }
 
+extern "C" fn on_skip_clicked() {
+    // 跳过本轮休息：前端统一走 skip_rest_once（计数 + 重排），保持单一权威入口。
+    if let Some(app) = APP_HANDLE.get() {
+        let _ = app.emit("floating-skip", ());
+    }
+}
+
 /// setup 时调用：注册回调 + 保存 AppHandle。
 pub fn init(app: tauri::AppHandle) {
     let _ = APP_HANDLE.set(app);
     unsafe {
-        kme_float_init(on_rest_clicked, on_close_clicked, on_open_main_clicked)
+        kme_float_init(on_rest_clicked, on_close_clicked, on_open_main_clicked, on_skip_clicked)
     };
 }
 

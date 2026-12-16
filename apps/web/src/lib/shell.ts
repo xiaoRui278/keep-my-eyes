@@ -52,6 +52,27 @@ export async function shellTriggerRestNow(): Promise<void> {
   await invoke("trigger_rest_now");
 }
 
+/** 跳过本轮休息（预告期/首页/浮窗统一入口；Rust 权威计数并重排） */
+export async function shellSkipRest(): Promise<void> {
+  if (!isDesktopShell()) return;
+  const { invoke } = await tauri();
+  await invoke("skip_rest_once");
+}
+
+/** 延后本轮休息 N 分钟（预告期入口；不计跳过） */
+export async function shellPostponeRest(minutes: number): Promise<void> {
+  if (!isDesktopShell()) return;
+  const { invoke } = await tauri();
+  await invoke("postpone_rest", { minutes });
+}
+
+/** 同步「休息预告」开关到 Rust */
+export async function shellSetPreNotice(enabled: boolean): Promise<void> {
+  if (!isDesktopShell()) return;
+  const { invoke } = await tauri();
+  await invoke("set_pre_notice", { enabled });
+}
+
 /** 当前是否处于免打扰状态（桌面模式查 Rust 系统状态；Web 模式恒 false） */
 export async function shellIsDndActive(): Promise<boolean> {
   if (!isDesktopShell()) return false;
@@ -152,16 +173,30 @@ export async function shellSetFloatingRestCount(count: number): Promise<void> {
   await invoke("set_floating_rest_count", { count });
 }
 
-/** 订阅原生浮窗按钮事件：rest-now（立即休息）/ closed（关闭浮窗） */
+/** 订阅 Rust 休息预告（到点前 30s 触发一次） */
+export async function shellOnRestApproaching(
+  cb: (nextAt: number) => void
+): Promise<() => void> {
+  if (!isDesktopShell()) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  const un = await listen<{ next_at: number }>("rest-approaching", (e) =>
+    cb(e.payload.next_at)
+  );
+  return un;
+}
+
+/** 订阅原生浮窗按钮事件：rest-now（立即休息）/ skip（跳过这次）/ closed（关闭浮窗） */
 export async function shellOnFloatingEvent(
-  cb: (event: "rest-now" | "closed") => void
+  cb: (event: "rest-now" | "skip" | "closed") => void
 ): Promise<() => void> {
   if (!isDesktopShell()) return () => {};
   const { listen } = await import("@tauri-apps/api/event");
   const offRest = await listen("floating-rest-now", () => cb("rest-now"));
+  const offSkip = await listen("floating-skip", () => cb("skip"));
   const offClosed = await listen("floating-closed", () => cb("closed"));
   return () => {
     offRest();
+    offSkip();
     offClosed();
   };
 }

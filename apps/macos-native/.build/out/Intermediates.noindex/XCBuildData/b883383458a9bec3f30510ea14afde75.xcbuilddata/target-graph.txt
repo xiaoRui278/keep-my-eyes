@@ -1,0 +1,7 @@
+Target dependency graph (3 targets)
+Target 'AllExcludingTests' in project 'Aggregate'
+➜ Explicit dependency on target 'KeepMyEyesNative-product' in project 'KeepMyEyesNative'
+➜ Explicit dependency on target 'NativePanel' in project 'KeepMyEyesNative'
+Target 'KeepMyEyesNative-product' in project 'KeepMyEyesNative'
+➜ Explicit dependency on target 'NativePanel' in project 'KeepMyEyesNative'
+Target 'NativePanel' in project 'KeepMyEyesNative' (no dependencies)

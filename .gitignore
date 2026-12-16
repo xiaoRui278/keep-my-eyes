@@ -9,3 +9,7 @@ dist/
 
 # AI 生成遗留物（无代码引用）
 vibe_images/
+
+# macOS 原生 spike 构建产物
+apps/macos-native/build/
+apps/web/tsconfig.tsbuildinfo

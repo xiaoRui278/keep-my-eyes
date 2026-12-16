@@ -1,0 +1,11 @@
+{
+  "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/Sources/KeepMyEyesNative/AppDelegate.swift" : {
+    "abi-baseline-json" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/KeepMyEyesNative.abi.json",
+    "const-values" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/KeepMyEyesNative-primary.swiftconstvalues",
+    "dependencies" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/KeepMyEyesNative-primary.d",
+    "diagnostics" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/KeepMyEyesNative-primary.dia",
+    "swiftdoc" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/KeepMyEyesNative.swiftdoc",
+    "swiftmodule" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/KeepMyEyesNative.swiftmodule",
+    "swiftsourceinfo" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/KeepMyEyesNative.swiftsourceinfo"
+  }
+}

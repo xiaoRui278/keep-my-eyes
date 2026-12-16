@@ -26,6 +26,7 @@ import {
   shellSetRemindersEnabled,
   shellSetPreNotice,
   shellSetFloatingState,
+  shellSetFloatingDetectEnabled,
   shellSetFloatingCount,
   shellSetFloatingRestCount,
   shellSkipRest,
@@ -195,6 +196,14 @@ function MainApp() {
     }
   }, [desktop, settings.floatingEnabled, overlayOpen, monitorStatus]);
 
+  // 实时检测开关 → 浮窗切换按钮（eye / eye.slash）。设置页与浮窗按钮共用同一设置项，
+  // 无论从哪里改，这里都会把最新状态同步给原生按钮。
+  const continuousBlinkEnabled = useAppStore((s) => s.settings.continuousBlinkEnabled);
+  useEffect(() => {
+    if (!desktop) return;
+    void shellSetFloatingDetectEnabled(continuousBlinkEnabled);
+  }, [desktop, continuousBlinkEnabled]);
+
   // 浮窗数据格：今日实时眨眼数 + 今日休息数（休息落库后 dataVersion 递增触发刷新）
   const liveBlinkCount = useAppStore((s) => s.liveBlinkCount);
   useEffect(() => {
@@ -239,7 +248,12 @@ function MainApp() {
     void shellOnFloatingEvent((event) => {
       if (event === "rest-now") void shellTriggerRestNow();
       else if (event === "skip") void skipRest();
-      else useAppStore.getState().updateSettings({ floatingEnabled: false });
+      else if (event === "toggle-detect") {
+        // 状态徽标点击：翻转持续眨眼检测。CameraMonitor 订阅该设置自动启停摄像头，
+        // monitorStatus 变化又回流到浮窗徽标文案（待机↔检测中），无需在此直接操作浮窗。
+        const cur = useAppStore.getState().settings.continuousBlinkEnabled;
+        useAppStore.getState().updateSettings({ continuousBlinkEnabled: !cur });
+      } else useAppStore.getState().updateSettings({ floatingEnabled: false });
     }).then((fn) => (off = fn));
     return () => off?.();
   }, [desktop, skipRest]);

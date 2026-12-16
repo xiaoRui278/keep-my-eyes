@@ -1,0 +1,22 @@
+moduledependenciestarget: \
+  /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.3.sdk/SDKSettings.json \
+  /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.3.sdk/usr/include/Darwin.modulemap \
+  /Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/ExplicitPrecompiledModules/Foundation-8Y8OEP8ZVIN3WV2IT8APEI069.pcm \
+  /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.3.sdk/usr/include/DarwinFoundation1.modulemap \
+  /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/module.modulemap \
+  /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.3.sdk/System/Library/Frameworks/CoreFoundation.framework/Modules/module.modulemap \
+  /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.3.sdk/System/Library/Frameworks/IOKit.framework/Modules/module.modulemap \
+  /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.3.sdk/System/Library/Frameworks/CoreGraphics.framework/Modules/module.modulemap \
+  /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.3.sdk/System/Library/Frameworks/Foundation.framework/Modules/module.modulemap \
+  /Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/ExplicitPrecompiledModules/ApplicationServices-25E4ZXEKK9KLJDIHPF1VILUTF.pcm \
+  /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.3.sdk/System/Library/Frameworks/CoreText.framework/Modules/module.modulemap \
+  /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.3.sdk/System/Library/Frameworks/ApplicationServices.framework/Modules/module.modulemap \
+  /Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/ExplicitPrecompiledModules/CoreData-9GOZLM39G0RNLZ2HGGVKO335B.pcm \
+  /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.3.sdk/System/Library/Frameworks/CoreData.framework/Modules/module.modulemap \
+  /Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/ExplicitPrecompiledModules/CoreImage-2Q76VQG3BK6L5U2H34E0W1Y8S.pcm \
+  /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.3.sdk/System/Library/Frameworks/OpenGL.framework/Modules/module.modulemap \
+  /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.3.sdk/System/Library/Frameworks/CoreImage.framework/Modules/module.modulemap \
+  /Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/ExplicitPrecompiledModules/Symbols-CVD5MYULI2YSTBC8AYVAZ89C8.pcm \
+  /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.3.sdk/System/Library/Frameworks/Symbols.framework/Modules/module.modulemap \
+  /Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/ExplicitPrecompiledModules/QuartzCore-89QPVUIIXVHLF2HGEB6V34AJO.pcm \
+  /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.3.sdk/System/Library/Frameworks/QuartzCore.framework/Modules/module.modulemap

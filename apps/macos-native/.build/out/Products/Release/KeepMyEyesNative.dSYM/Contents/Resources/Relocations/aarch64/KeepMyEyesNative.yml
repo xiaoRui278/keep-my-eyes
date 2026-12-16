@@ -1,0 +1,367 @@
+---
+triple:          'arm64-apple-darwin'
+binary-path:     '/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Products/Release/KeepMyEyesNative'
+relocations:
+  - { offset: 0x1E4A54, size: 0x8, addend: 0x0, symName: _main, symObjAddr: 0x0, symBinAddr: 0x1000019C0, symSize: 0xA4 }
+  - { offset: 0x1E4A8E, size: 0x8, addend: 0x0, symName: _main, symObjAddr: 0x0, symBinAddr: 0x1000019C0, symSize: 0xA4 }
+  - { offset: 0x1E4AC2, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC5state33_F66B56E7B88827653F260FD9235F9651LLAC8EyeStateAELLOvpfi', symObjAddr: 0xA4, symBinAddr: 0x100001A64, symSize: 0x8 }
+  - { offset: 0x1E4ADA, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC10closeStart33_F66B56E7B88827653F260FD9235F9651LLSdvpfi', symObjAddr: 0xAC, symBinAddr: 0x100001A6C, symSize: 0x8 }
+  - { offset: 0x1E4AF2, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC6trough33_F66B56E7B88827653F260FD9235F9651LLSdvpfi', symObjAddr: 0xB4, symBinAddr: 0x100001A74, symSize: 0x8 }
+  - { offset: 0x1E4BBC, size: 0x8, addend: 0x0, symName: '_$sSo13VNImageOptionaMa', symObjAddr: 0x470, symBinAddr: 0x100001D8C, symSize: 0x50 }
+  - { offset: 0x1E4BD0, size: 0x8, addend: 0x0, symName: '_$sSo13VNImageOptionas20_SwiftNewtypeWrapperSCSYWb', symObjAddr: 0x52C, symBinAddr: 0x100001E48, symSize: 0x24 }
+  - { offset: 0x1E4BE4, size: 0x8, addend: 0x0, symName: '_$sSo13VNImageOptionas20_SwiftNewtypeWrapperSCs35_HasCustomAnyHashableRepresentationPWb', symObjAddr: 0x550, symBinAddr: 0x100001E6C, symSize: 0x24 }
+  - { offset: 0x1E4BF8, size: 0x8, addend: 0x0, symName: '_$sSo13VNImageOptionaSHSCSQWb', symObjAddr: 0x574, symBinAddr: 0x100001E90, symSize: 0x24 }
+  - { offset: 0x1E4E41, size: 0x8, addend: 0x0, symName: '_$sSo13VNImageOptionaSQSCSQ2eeoiySbx_xtFZTW', symObjAddr: 0x374, symBinAddr: 0x100001C9C, symSize: 0x84 }
+  - { offset: 0x1E504D, size: 0x8, addend: 0x0, symName: '_$sSo13VNImageOptionas21_ObjectiveCBridgeableSCsACP09_bridgeToC1C01_C5CTypeQzyFTW', symObjAddr: 0x134, symBinAddr: 0x100001A7C, symSize: 0x8 }
+  - { offset: 0x1E50CB, size: 0x8, addend: 0x0, symName: '_$sSo13VNImageOptionas21_ObjectiveCBridgeableSCsACP016_forceBridgeFromC1C_6resulty01_C5CTypeQz_xSgztFZTW', symObjAddr: 0x13C, symBinAddr: 0x100001A84, symSize: 0x74 }
+  - { offset: 0x1E5169, size: 0x8, addend: 0x0, symName: '_$sSo13VNImageOptionas21_ObjectiveCBridgeableSCsACP024_conditionallyBridgeFromC1C_6resultSb01_C5CTypeQz_xSgztFZTW', symObjAddr: 0x1B0, symBinAddr: 0x100001AF8, symSize: 0x7C }
+  - { offset: 0x1E5207, size: 0x8, addend: 0x0, symName: '_$sSo13VNImageOptionas21_ObjectiveCBridgeableSCsACP026_unconditionallyBridgeFromC1Cyx01_C5CTypeQzSgFZTW', symObjAddr: 0x22C, symBinAddr: 0x100001B74, symSize: 0x40 }
+  - { offset: 0x1E5276, size: 0x8, addend: 0x0, symName: '_$sSo13VNImageOptionaSHSCSH9hashValueSivgTW', symObjAddr: 0x26C, symBinAddr: 0x100001BB4, symSize: 0x38 }
+  - { offset: 0x1E52E4, size: 0x8, addend: 0x0, symName: '_$sSo13VNImageOptionaSHSCSH4hash4intoys6HasherVz_tFTW', symObjAddr: 0x2A4, symBinAddr: 0x100001BEC, symSize: 0x40 }
+  - { offset: 0x1E5352, size: 0x8, addend: 0x0, symName: '_$sSo13VNImageOptionaSHSCSH13_rawHashValue4seedS2i_tFTW', symObjAddr: 0x2E4, symBinAddr: 0x100001C2C, symSize: 0x70 }
+  - { offset: 0x1E53CB, size: 0x8, addend: 0x0, symName: '_$sSo13VNImageOptionaSYSCSY8rawValuexSg03RawD0Qz_tcfCTW', symObjAddr: 0x404, symBinAddr: 0x100001D20, symSize: 0x44 }
+  - { offset: 0x1E53F5, size: 0x8, addend: 0x0, symName: '_$sSo13VNImageOptionaSYSCSY8rawValue03RawD0QzvgTW', symObjAddr: 0x448, symBinAddr: 0x100001D64, symSize: 0x28 }
+  - { offset: 0x1E541E, size: 0x8, addend: 0x0, symName: '_$sSo13VNImageOptionas35_HasCustomAnyHashableRepresentationSCsACP03_todeF0s0eF0VSgyFTW', symObjAddr: 0x4C0, symBinAddr: 0x100001DDC, symSize: 0x6C }
+  - { offset: 0x1E5511, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC15setupStatusItemyyF', symObjAddr: 0x0, symBinAddr: 0x100001EF4, symSize: 0x3D0 }
+  - { offset: 0x1E5D1A, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateCfETo', symObjAddr: 0x17D0, symBinAddr: 0x1000036C4, symSize: 0x98 }
+  - { offset: 0x1E5D49, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateCMa', symObjAddr: 0x1868, symBinAddr: 0x10000375C, symSize: 0x20 }
+  - { offset: 0x1E5D5D, size: 0x8, addend: 0x0, symName: ___swift__destructor, symObjAddr: 0x1888, symBinAddr: 0x10000377C, symSize: 0x24 }
+  - { offset: 0x1E5D71, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC12wirePipelineyyFyAA06CameraH0C10FrameStatsVcfU_TA', symObjAddr: 0x18AC, symBinAddr: 0x1000037A0, symSize: 0x8 }
+  - { offset: 0x1E5D85, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC12wirePipelineyyFyAA10BlinkEventVcfU0_TA', symObjAddr: 0x18B4, symBinAddr: 0x1000037A8, symSize: 0xC }
+  - { offset: 0x1E5D99, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC12wirePipelineyyFySScfU1_TA', symObjAddr: 0x18D0, symBinAddr: 0x1000037C4, symSize: 0x8 }
+  - { offset: 0x1E5DAD, size: 0x8, addend: 0x0, symName: ___swift_instantiateConcreteTypeFromMangledNameV2, symObjAddr: 0x18D8, symBinAddr: 0x1000037CC, symSize: 0x50 }
+  - { offset: 0x1E5DC1, size: 0x8, addend: 0x0, symName: '_$sSo10NSMenuItemCMa', symObjAddr: 0x1928, symBinAddr: 0x10000381C, symSize: 0x44 }
+  - { offset: 0x1E5E06, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC15setupStatusItemyyF', symObjAddr: 0x0, symBinAddr: 0x100001EF4, symSize: 0x3D0 }
+  - { offset: 0x1E6157, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC16setupStatsWindowyyF', symObjAddr: 0x3D0, symBinAddr: 0x1000022C4, symSize: 0x480 }
+  - { offset: 0x1E63CF, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC16setupStatsWindowyyF3rowL_ySo11NSTextFieldCSSF', symObjAddr: 0xC18, symBinAddr: 0x100002B0C, symSize: 0xF0 }
+  - { offset: 0x1E6442, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC12wirePipelineyyF', symObjAddr: 0x850, symBinAddr: 0x100002744, symSize: 0x14C }
+  - { offset: 0x1E6466, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC12wirePipelineyyFyAA06CameraH0C10FrameStatsVcfU_', symObjAddr: 0xDF8, symBinAddr: 0x100002CEC, symSize: 0x424 }
+  - { offset: 0x1E66E7, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC12wirePipelineyyFyAA10BlinkEventVcfU0_', symObjAddr: 0x121C, symBinAddr: 0x100003110, symSize: 0x170 }
+  - { offset: 0x1E67B4, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC12wirePipelineyyFySScfU1_', symObjAddr: 0x138C, symBinAddr: 0x100003280, symSize: 0x170 }
+  - { offset: 0x1E6920, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC18refreshStatusTitleyyF', symObjAddr: 0x99C, symBinAddr: 0x100002890, symSize: 0xD4 }
+  - { offset: 0x1E69EB, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC29applicationDidFinishLaunchingyy10Foundation12NotificationVFTo', symObjAddr: 0xA70, symBinAddr: 0x100002964, symSize: 0xF8 }
+  - { offset: 0x1E6A4C, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC24applicationWillTerminateyy10Foundation12NotificationVFTo', symObjAddr: 0xB68, symBinAddr: 0x100002A5C, symSize: 0xB0 }
+  - { offset: 0x1E6AA0, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC18setupFloatingPanelyyFyycfU_To', symObjAddr: 0xD08, symBinAddr: 0x100002BFC, symSize: 0x24 }
+  - { offset: 0x1E6AB8, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC18setupFloatingPanelyyFyycfU_To', symObjAddr: 0xD08, symBinAddr: 0x100002BFC, symSize: 0x24 }
+  - { offset: 0x1E6ADF, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC18setupFloatingPanelyyFyycfU0_To', symObjAddr: 0xD2C, symBinAddr: 0x100002C20, symSize: 0x4 }
+  - { offset: 0x1E6AF7, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC18setupFloatingPanelyyFyycfU0_To', symObjAddr: 0xD2C, symBinAddr: 0x100002C20, symSize: 0x4 }
+  - { offset: 0x1E6B40, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC18setupFloatingPanelyyFyycfU1_', symObjAddr: 0xD30, symBinAddr: 0x100002C24, symSize: 0xA0 }
+  - { offset: 0x1E6B82, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC18setupFloatingPanelyyFyycfU1_To', symObjAddr: 0xDD0, symBinAddr: 0x100002CC4, symSize: 0x4 }
+  - { offset: 0x1E6B9D, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC18setupFloatingPanelyyFyycfU2_To', symObjAddr: 0xDD4, symBinAddr: 0x100002CC8, symSize: 0x24 }
+  - { offset: 0x1E6BB5, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC18setupFloatingPanelyyFyycfU2_To', symObjAddr: 0xDD4, symBinAddr: 0x100002CC8, symSize: 0x24 }
+  - { offset: 0x1E6C41, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC9showStatsyyFTo', symObjAddr: 0x14FC, symBinAddr: 0x1000033F0, symSize: 0x78 }
+  - { offset: 0x1E6C9B, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC15toggleDetectionyySo10NSMenuItemCF', symObjAddr: 0x1574, symBinAddr: 0x100003468, symSize: 0xD0 }
+  - { offset: 0x1E6CF2, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateC15toggleDetectionyySo10NSMenuItemCFTo', symObjAddr: 0x1644, symBinAddr: 0x100003538, symSize: 0x50 }
+  - { offset: 0x1E6D18, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateCACycfc', symObjAddr: 0x1694, symBinAddr: 0x100003588, symSize: 0xE8 }
+  - { offset: 0x1E6D52, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateCACycfcTo', symObjAddr: 0x177C, symBinAddr: 0x100003670, symSize: 0x20 }
+  - { offset: 0x1E6D66, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11AppDelegateCfD', symObjAddr: 0x179C, symBinAddr: 0x100003690, symSize: 0x34 }
+  - { offset: 0x1E6EAC, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC8EyeState33_F66B56E7B88827653F260FD9235F9651LLOSQAASQ2eeoiySbx_xtFZTW', symObjAddr: 0x0, symBinAddr: 0x100003860, symSize: 0x14 }
+  - { offset: 0x1E70DD, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorCMa', symObjAddr: 0x324, symBinAddr: 0x100003B84, symSize: 0x20 }
+  - { offset: 0x1E70F1, size: 0x8, addend: 0x0, symName: ___swift_memcpy1_1, symObjAddr: 0x344, symBinAddr: 0x100003BA4, symSize: 0xC }
+  - { offset: 0x1E7105, size: 0x8, addend: 0x0, symName: ___swift_noop_void_return, symObjAddr: 0x350, symBinAddr: 0x100003BB0, symSize: 0x4 }
+  - { offset: 0x1E7119, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC8EyeState33_F66B56E7B88827653F260FD9235F9651LLOwet', symObjAddr: 0x354, symBinAddr: 0x100003BB4, symSize: 0x90 }
+  - { offset: 0x1E712D, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC8EyeState33_F66B56E7B88827653F260FD9235F9651LLOwst', symObjAddr: 0x3E4, symBinAddr: 0x100003C44, symSize: 0xB0 }
+  - { offset: 0x1E7141, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC8EyeState33_F66B56E7B88827653F260FD9235F9651LLOwug', symObjAddr: 0x494, symBinAddr: 0x100003CF4, symSize: 0x8 }
+  - { offset: 0x1E7155, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC8EyeState33_F66B56E7B88827653F260FD9235F9651LLOwup', symObjAddr: 0x49C, symBinAddr: 0x100003CFC, symSize: 0x4 }
+  - { offset: 0x1E7169, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC8EyeState33_F66B56E7B88827653F260FD9235F9651LLOwui', symObjAddr: 0x4A0, symBinAddr: 0x100003D00, symSize: 0x8 }
+  - { offset: 0x1E717D, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC8EyeState33_F66B56E7B88827653F260FD9235F9651LLOMa', symObjAddr: 0x4A8, symBinAddr: 0x100003D08, symSize: 0x10 }
+  - { offset: 0x1E7191, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC8EyeState33_F66B56E7B88827653F260FD9235F9651LLOSHAASQWb', symObjAddr: 0x4B8, symBinAddr: 0x100003D18, symSize: 0x4 }
+  - { offset: 0x1E71A5, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC8EyeState33_F66B56E7B88827653F260FD9235F9651LLOAFSQAAWl', symObjAddr: 0x4BC, symBinAddr: 0x100003D1C, symSize: 0x40 }
+  - { offset: 0x1E72BE, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC8EyeState33_F66B56E7B88827653F260FD9235F9651LLOSQAASQ2eeoiySbx_xtFZTW', symObjAddr: 0x0, symBinAddr: 0x100003860, symSize: 0x14 }
+  - { offset: 0x1E734D, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC8EyeState33_F66B56E7B88827653F260FD9235F9651LLOSHAASH9hashValueSivgTW', symObjAddr: 0x14, symBinAddr: 0x100003874, symSize: 0x44 }
+  - { offset: 0x1E7412, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC8EyeState33_F66B56E7B88827653F260FD9235F9651LLOSHAASH4hash4intoys6HasherVz_tFTW', symObjAddr: 0x58, symBinAddr: 0x1000038B8, symSize: 0x28 }
+  - { offset: 0x1E746F, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC8EyeState33_F66B56E7B88827653F260FD9235F9651LLOSHAASH13_rawHashValue4seedS2i_tFTW', symObjAddr: 0x80, symBinAddr: 0x1000038E0, symSize: 0x40 }
+  - { offset: 0x1E7558, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC6config12openBaseline3nowAcA0E6ConfigV_S2dyctcfC', symObjAddr: 0xC0, symBinAddr: 0x100003920, symSize: 0x74 }
+  - { offset: 0x1E75A7, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC6config12openBaseline3nowAcA0E6ConfigV_S2dyctcfc', symObjAddr: 0x134, symBinAddr: 0x100003994, symSize: 0x34 }
+  - { offset: 0x1E75E1, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC15setOpenBaselineyySdF', symObjAddr: 0x168, symBinAddr: 0x1000039C8, symSize: 0x8 }
+  - { offset: 0x1E7627, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC9setConfigyyAA0eH0VF', symObjAddr: 0x170, symBinAddr: 0x1000039D0, symSize: 0x24 }
+  - { offset: 0x1E7677, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC5resetyyF', symObjAddr: 0x194, symBinAddr: 0x1000039F4, symSize: 0x10 }
+  - { offset: 0x1E76A8, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC4feed3earAA0E5EventVSgSd_tF', symObjAddr: 0x1A4, symBinAddr: 0x100003A04, symSize: 0x110 }
+  - { offset: 0x1E77E1, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorC8eyeStateSSvg', symObjAddr: 0x2B4, symBinAddr: 0x100003B14, symSize: 0x30 }
+  - { offset: 0x1E781A, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorCfd', symObjAddr: 0x2E4, symBinAddr: 0x100003B44, symSize: 0x1C }
+  - { offset: 0x1E784B, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13BlinkDetectorCfD', symObjAddr: 0x300, symBinAddr: 0x100003B60, symSize: 0x24 }
+  - { offset: 0x1E797E, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13classifyBlink13coverageRatio15closeDurationMs6configAA0F7QualityOSd_SdAA0F6ConfigVtF', symObjAddr: 0x0, symBinAddr: 0x100003D5C, symSize: 0x24 }
+  - { offset: 0x1E7996, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative13classifyBlink13coverageRatio15closeDurationMs6configAA0F7QualityOSd_SdAA0F6ConfigVtF', symObjAddr: 0x0, symBinAddr: 0x100003D5C, symSize: 0x24 }
+  - { offset: 0x1E7E95, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative12BlinkQualityOSHAASQWb', symObjAddr: 0x7A4, symBinAddr: 0x1000044B0, symSize: 0x4 }
+  - { offset: 0x1E7EA9, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative12BlinkQualityOACSQAAWl', symObjAddr: 0x7A8, symBinAddr: 0x1000044B4, symSize: 0x40 }
+  - { offset: 0x1E7EBD, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative16BlinkSensitivityOSHAASQWb', symObjAddr: 0x7E8, symBinAddr: 0x1000044F4, symSize: 0x4 }
+  - { offset: 0x1E7ED1, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative16BlinkSensitivityOACSQAAWl', symObjAddr: 0x7EC, symBinAddr: 0x1000044F8, symSize: 0x40 }
+  - { offset: 0x1E7EE5, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative12BlinkQualityOwet', symObjAddr: 0x83C, symBinAddr: 0x100004538, symSize: 0x90 }
+  - { offset: 0x1E7EF9, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative12BlinkQualityOwst', symObjAddr: 0x8CC, symBinAddr: 0x1000045C8, symSize: 0xB0 }
+  - { offset: 0x1E7F0D, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative12BlinkQualityOwup', symObjAddr: 0x984, symBinAddr: 0x100004680, symSize: 0x4 }
+  - { offset: 0x1E7F21, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative12BlinkQualityOMa', symObjAddr: 0x990, symBinAddr: 0x10000468C, symSize: 0x10 }
+  - { offset: 0x1E7F35, size: 0x8, addend: 0x0, symName: ___swift_memcpy40_8, symObjAddr: 0x9A0, symBinAddr: 0x10000469C, symSize: 0x14 }
+  - { offset: 0x1E7F49, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigVwet', symObjAddr: 0x9B4, symBinAddr: 0x1000046B0, symSize: 0x20 }
+  - { offset: 0x1E7F5D, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigVwst', symObjAddr: 0x9D4, symBinAddr: 0x1000046D0, symSize: 0x34 }
+  - { offset: 0x1E7F71, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigVMa', symObjAddr: 0xA08, symBinAddr: 0x100004704, symSize: 0x10 }
+  - { offset: 0x1E7F85, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative16BlinkSensitivityOwet', symObjAddr: 0xA18, symBinAddr: 0x100004714, symSize: 0x90 }
+  - { offset: 0x1E7F99, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative16BlinkSensitivityOwst', symObjAddr: 0xAA8, symBinAddr: 0x1000047A4, symSize: 0xB0 }
+  - { offset: 0x1E7FAD, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative16BlinkSensitivityOwup', symObjAddr: 0xB58, symBinAddr: 0x100004854, symSize: 0x4 }
+  - { offset: 0x1E7FC1, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative16BlinkSensitivityOMa', symObjAddr: 0xB5C, symBinAddr: 0x100004858, symSize: 0x10 }
+  - { offset: 0x1E7FD5, size: 0x8, addend: 0x0, symName: ___swift_memcpy26_8, symObjAddr: 0xB98, symBinAddr: 0x100004894, symSize: 0x14 }
+  - { offset: 0x1E7FE9, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventVwet', symObjAddr: 0xBAC, symBinAddr: 0x1000048A8, symSize: 0x44 }
+  - { offset: 0x1E7FFD, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventVwst', symObjAddr: 0xBF0, symBinAddr: 0x1000048EC, symSize: 0x48 }
+  - { offset: 0x1E8011, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventVMa', symObjAddr: 0xC38, symBinAddr: 0x100004934, symSize: 0x10 }
+  - { offset: 0x1E81C1, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative12BlinkQualityO8rawValueACSgSS_tcfC', symObjAddr: 0x24, symBinAddr: 0x100003D80, symSize: 0x6C }
+  - { offset: 0x1E8201, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative12BlinkQualityO8rawValueSSvg', symObjAddr: 0xE0, symBinAddr: 0x100003DEC, symSize: 0x40 }
+  - { offset: 0x1E826C, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative12BlinkQualityOSHAASH9hashValueSivgTW', symObjAddr: 0x134, symBinAddr: 0x100003E40, symSize: 0x84 }
+  - { offset: 0x1E830F, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative12BlinkQualityOSHAASH4hash4intoys6HasherVz_tFTW', symObjAddr: 0x1B8, symBinAddr: 0x100003EC4, symSize: 0x60 }
+  - { offset: 0x1E8381, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative12BlinkQualityOSHAASH13_rawHashValue4seedS2i_tFTW', symObjAddr: 0x218, symBinAddr: 0x100003F24, symSize: 0x80 }
+  - { offset: 0x1E841C, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative12BlinkQualityOSYAASY8rawValuexSg03RawH0Qz_tcfCTW', symObjAddr: 0x298, symBinAddr: 0x100003FA4, symSize: 0x78 }
+  - { offset: 0x1E8469, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative12BlinkQualityOSYAASY8rawValue03RawH0QzvgTW', symObjAddr: 0x310, symBinAddr: 0x10000401C, symSize: 0x44 }
+  - { offset: 0x1E849D, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV17earCloseThresholdSdvg', symObjAddr: 0x354, symBinAddr: 0x100004060, symSize: 0x8 }
+  - { offset: 0x1E84B1, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV17earCloseThresholdSdvs', symObjAddr: 0x35C, symBinAddr: 0x100004068, symSize: 0x8 }
+  - { offset: 0x1E84C5, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV17earCloseThresholdSdvM', symObjAddr: 0x364, symBinAddr: 0x100004070, symSize: 0x10 }
+  - { offset: 0x1E84D9, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV17earCloseThresholdSdvM.resume.0', symObjAddr: 0x374, symBinAddr: 0x100004080, symSize: 0x4 }
+  - { offset: 0x1E84ED, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV16earOpenThresholdSdvg', symObjAddr: 0x378, symBinAddr: 0x100004084, symSize: 0x8 }
+  - { offset: 0x1E8501, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV16earOpenThresholdSdvs', symObjAddr: 0x380, symBinAddr: 0x10000408C, symSize: 0x8 }
+  - { offset: 0x1E8515, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV16earOpenThresholdSdvM', symObjAddr: 0x388, symBinAddr: 0x100004094, symSize: 0x10 }
+  - { offset: 0x1E8529, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV16earOpenThresholdSdvM.resume.0', symObjAddr: 0x398, symBinAddr: 0x1000040A4, symSize: 0x4 }
+  - { offset: 0x1E853D, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV18minCloseDurationMsSdvg', symObjAddr: 0x39C, symBinAddr: 0x1000040A8, symSize: 0x8 }
+  - { offset: 0x1E8551, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV18minCloseDurationMsSdvs', symObjAddr: 0x3A4, symBinAddr: 0x1000040B0, symSize: 0x8 }
+  - { offset: 0x1E8565, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV18minCloseDurationMsSdvM', symObjAddr: 0x3AC, symBinAddr: 0x1000040B8, symSize: 0x10 }
+  - { offset: 0x1E8579, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV18minCloseDurationMsSdvM.resume.0', symObjAddr: 0x3BC, symBinAddr: 0x1000040C8, symSize: 0x4 }
+  - { offset: 0x1E858D, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV21completeCoverageRatioSdvg', symObjAddr: 0x3C0, symBinAddr: 0x1000040CC, symSize: 0x8 }
+  - { offset: 0x1E85A1, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV21completeCoverageRatioSdvs', symObjAddr: 0x3C8, symBinAddr: 0x1000040D4, symSize: 0x8 }
+  - { offset: 0x1E85B5, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV21completeCoverageRatioSdvM', symObjAddr: 0x3D0, symBinAddr: 0x1000040DC, symSize: 0x10 }
+  - { offset: 0x1E85C9, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV21completeCoverageRatioSdvM.resume.0', symObjAddr: 0x3E0, symBinAddr: 0x1000040EC, symSize: 0x4 }
+  - { offset: 0x1E85DD, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV04longE10DurationMsSdvg', symObjAddr: 0x3E4, symBinAddr: 0x1000040F0, symSize: 0x8 }
+  - { offset: 0x1E85F1, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV04longE10DurationMsSdvs', symObjAddr: 0x3EC, symBinAddr: 0x1000040F8, symSize: 0x8 }
+  - { offset: 0x1E8605, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV04longE10DurationMsSdvM', symObjAddr: 0x3F4, symBinAddr: 0x100004100, symSize: 0x10 }
+  - { offset: 0x1E8619, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV04longE10DurationMsSdvM.resume.0', symObjAddr: 0x404, symBinAddr: 0x100004110, symSize: 0x4 }
+  - { offset: 0x1E8638, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative11BlinkConfigV17earCloseThreshold0g4OpenI003minH10DurationMs21completeCoverageRatio04longelM0ACSd_S4dtcfC', symObjAddr: 0x408, symBinAddr: 0x100004114, symSize: 0x10 }
+  - { offset: 0x1E86A8, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative16BlinkSensitivityO6configAA0E6ConfigVvg', symObjAddr: 0x418, symBinAddr: 0x100004124, symSize: 0x40 }
+  - { offset: 0x1E86D6, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative16BlinkSensitivityO8rawValueACSgSS_tcfC', symObjAddr: 0x458, symBinAddr: 0x100004164, symSize: 0x4 }
+  - { offset: 0x1E86EA, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative16BlinkSensitivityO8rawValueSSvg', symObjAddr: 0x45C, symBinAddr: 0x100004168, symSize: 0x44 }
+  - { offset: 0x1E874A, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative16BlinkSensitivityOSHAASH9hashValueSivgTW', symObjAddr: 0x4A0, symBinAddr: 0x1000041AC, symSize: 0x8C }
+  - { offset: 0x1E87F6, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative16BlinkSensitivityOSHAASH4hash4intoys6HasherVz_tFTW', symObjAddr: 0x52C, symBinAddr: 0x100004238, symSize: 0x68 }
+  - { offset: 0x1E8866, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative16BlinkSensitivityOSHAASH13_rawHashValue4seedS2i_tFTW', symObjAddr: 0x594, symBinAddr: 0x1000042A0, symSize: 0x88 }
+  - { offset: 0x1E890A, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative16BlinkSensitivityOSYAASY8rawValuexSg03RawH0Qz_tcfCTW', symObjAddr: 0x61C, symBinAddr: 0x100004328, symSize: 0x2C }
+  - { offset: 0x1E8933, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative16BlinkSensitivityOSYAASY8rawValue03RawH0QzvgTW', symObjAddr: 0x648, symBinAddr: 0x100004354, symSize: 0x4C }
+  - { offset: 0x1E8967, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV9timestampSdvg', symObjAddr: 0x694, symBinAddr: 0x1000043A0, symSize: 0x4 }
+  - { offset: 0x1E897B, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV9timestampSdvs', symObjAddr: 0x698, symBinAddr: 0x1000043A4, symSize: 0x8 }
+  - { offset: 0x1E898F, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV9timestampSdvM', symObjAddr: 0x6A0, symBinAddr: 0x1000043AC, symSize: 0x10 }
+  - { offset: 0x1E89A3, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV9timestampSdvM.resume.0', symObjAddr: 0x6B0, symBinAddr: 0x1000043BC, symSize: 0x4 }
+  - { offset: 0x1E89B7, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV10durationMsSdvg', symObjAddr: 0x6B4, symBinAddr: 0x1000043C0, symSize: 0x8 }
+  - { offset: 0x1E89CB, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV10durationMsSdvs', symObjAddr: 0x6BC, symBinAddr: 0x1000043C8, symSize: 0x8 }
+  - { offset: 0x1E89DF, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV10durationMsSdvM', symObjAddr: 0x6C4, symBinAddr: 0x1000043D0, symSize: 0x10 }
+  - { offset: 0x1E89F3, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV10durationMsSdvM.resume.0', symObjAddr: 0x6D4, symBinAddr: 0x1000043E0, symSize: 0x4 }
+  - { offset: 0x1E8A07, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV8coverageSdvg', symObjAddr: 0x6D8, symBinAddr: 0x1000043E4, symSize: 0x8 }
+  - { offset: 0x1E8A1B, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV8coverageSdvs', symObjAddr: 0x6E0, symBinAddr: 0x1000043EC, symSize: 0x8 }
+  - { offset: 0x1E8A2F, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV8coverageSdvM', symObjAddr: 0x6E8, symBinAddr: 0x1000043F4, symSize: 0x10 }
+  - { offset: 0x1E8A43, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV8coverageSdvM.resume.0', symObjAddr: 0x6F8, symBinAddr: 0x100004404, symSize: 0x4 }
+  - { offset: 0x1E8A57, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV7qualityAA0E7QualityOvg', symObjAddr: 0x6FC, symBinAddr: 0x100004408, symSize: 0x4 }
+  - { offset: 0x1E8A6B, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV7qualityAA0E7QualityOvs', symObjAddr: 0x700, symBinAddr: 0x10000440C, symSize: 0x8 }
+  - { offset: 0x1E8A7F, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV7qualityAA0E7QualityOvM', symObjAddr: 0x708, symBinAddr: 0x100004414, symSize: 0x10 }
+  - { offset: 0x1E8A93, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV7qualityAA0E7QualityOvM.resume.0', symObjAddr: 0x718, symBinAddr: 0x100004424, symSize: 0x4 }
+  - { offset: 0x1E8AA7, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV6isLongSbvg', symObjAddr: 0x71C, symBinAddr: 0x100004428, symSize: 0x8 }
+  - { offset: 0x1E8ABB, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV6isLongSbvs', symObjAddr: 0x724, symBinAddr: 0x100004430, symSize: 0x8 }
+  - { offset: 0x1E8ACF, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV6isLongSbvM', symObjAddr: 0x72C, symBinAddr: 0x100004438, symSize: 0x10 }
+  - { offset: 0x1E8AE3, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10BlinkEventV6isLongSbvM.resume.0', symObjAddr: 0x73C, symBinAddr: 0x100004448, symSize: 0x4 }
+  - { offset: 0x1E8AF7, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative16BlinkSensitivityO8rawValueACSgSS_tcfCTf4nd_n', symObjAddr: 0x740, symBinAddr: 0x10000444C, symSize: 0x64 }
+  - { offset: 0x1E8E97, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC11startUptime33_ABB031F5E47607CDF8B855C6E36593FALL_WZ', symObjAddr: 0x63C, symBinAddr: 0x100004FA0, symSize: 0x80 }
+  - { offset: 0x1E8EF3, size: 0x8, addend: 0x0, symName: '_$sSbIeghy_SbIeyBhy_TR', symObjAddr: 0x1470, symBinAddr: 0x100005DD4, symSize: 0x3C }
+  - { offset: 0x1E8FA6, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineCfETo', symObjAddr: 0x1928, symBinAddr: 0x10000628C, symSize: 0xA4 }
+  - { offset: 0x1E8FD5, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineCMa', symObjAddr: 0x19CC, symBinAddr: 0x100006330, symSize: 0x20 }
+  - { offset: 0x1E8FE9, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC10FrameStatsVwCP', symObjAddr: 0x19EC, symBinAddr: 0x100006350, symSize: 0x2C }
+  - { offset: 0x1E8FFD, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC10FrameStatsVwxx', symObjAddr: 0x1A18, symBinAddr: 0x10000637C, symSize: 0x8 }
+  - { offset: 0x1E9011, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC10FrameStatsVwcp', symObjAddr: 0x1A20, symBinAddr: 0x100006384, symSize: 0x4C }
+  - { offset: 0x1E9025, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC10FrameStatsVwca', symObjAddr: 0x1A6C, symBinAddr: 0x1000063D0, symSize: 0x60 }
+  - { offset: 0x1E9039, size: 0x8, addend: 0x0, symName: ___swift_memcpy48_8, symObjAddr: 0x1ACC, symBinAddr: 0x100006430, symSize: 0x14 }
+  - { offset: 0x1E904D, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC10FrameStatsVwta', symObjAddr: 0x1AE0, symBinAddr: 0x100006444, symSize: 0x50 }
+  - { offset: 0x1E9061, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC10FrameStatsVwet', symObjAddr: 0x1B30, symBinAddr: 0x100006494, symSize: 0x48 }
+  - { offset: 0x1E9075, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC10FrameStatsVwst', symObjAddr: 0x1B78, symBinAddr: 0x1000064DC, symSize: 0x4C }
+  - { offset: 0x1E9089, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC10FrameStatsVMa', symObjAddr: 0x1BC4, symBinAddr: 0x100006528, symSize: 0x10 }
+  - { offset: 0x1E90A8, size: 0x8, addend: 0x0, symName: '_$ss22__RawDictionaryStorageC4findys10_HashTableV6BucketV6bucket_Sb5foundtxSHRzlFSS_Tg5', symObjAddr: 0x1BD4, symBinAddr: 0x100006538, symSize: 0x64 }
+  - { offset: 0x1E90D5, size: 0x8, addend: 0x0, symName: '_$ss22__RawDictionaryStorageC4findys10_HashTableV6BucketV6bucket_Sb5foundtxSHRzlFSo13VNImageOptiona_Tg5', symObjAddr: 0x1C38, symBinAddr: 0x10000659C, symSize: 0x80 }
+  - { offset: 0x1E9174, size: 0x8, addend: 0x0, symName: '_$ss22__RawDictionaryStorageC4find_9hashValues10_HashTableV6BucketV6bucket_Sb5foundtx_SitSHRzlFSS_Tg5', symObjAddr: 0x1CB8, symBinAddr: 0x10000661C, symSize: 0xAC }
+  - { offset: 0x1E91CB, size: 0x8, addend: 0x0, symName: '_$ss22__RawDictionaryStorageC4find_9hashValues10_HashTableV6BucketV6bucket_Sb5foundtx_SitSHRzlFSo13VNImageOptiona_Tg5', symObjAddr: 0x1D64, symBinAddr: 0x1000066C8, symSize: 0xF8 }
+  - { offset: 0x1E92A5, size: 0x8, addend: 0x0, symName: '_$ss12_ArrayBufferV19_getElementSlowPathyyXlSiFSo17VNFaceObservationC_Tg5', symObjAddr: 0x2040, symBinAddr: 0x1000069A4, symSize: 0x1C4 }
+  - { offset: 0x1E9391, size: 0x8, addend: 0x0, symName: '_$ss12_ArrayBufferV20_consumeAndCreateNew14bufferIsUnique15minimumCapacity13growForAppendAByxGSb_SiSbtFSd_Tg5', symObjAddr: 0x2204, symBinAddr: 0x100006B68, symSize: 0x118 }
+  - { offset: 0x1E95D3, size: 0x8, addend: 0x0, symName: '_$ss20_ArrayBufferProtocolPsE15replaceSubrange_4with10elementsOfySnySiG_Siqd__ntSlRd__7ElementQyd__AGRtzlFs01_aB0VySdG_s15EmptyCollectionVySdGTg5Tf4nndn_n', symObjAddr: 0x25E0, symBinAddr: 0x100006F44, symSize: 0xA4 }
+  - { offset: 0x1E9751, size: 0x8, addend: 0x0, symName: '_$sSa15replaceSubrange_4withySnySiG_qd__nt7ElementQyd__RszSlRd__lFSd_s15EmptyCollectionVySdGTg5Tf4ndn_n', symObjAddr: 0x2684, symBinAddr: 0x100006FE8, symSize: 0xBC }
+  - { offset: 0x1E995B, size: 0x8, addend: 0x0, symName: ___swift_closure_destructor, symObjAddr: 0x3298, symBinAddr: 0x100007BAC, symSize: 0x2C }
+  - { offset: 0x1E996F, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC13captureOutput_03didH04fromySo09AVCaptureH0C_So17CMSampleBufferRefaSo0K10ConnectionCtFyyScMYccfU_TA', symObjAddr: 0x32C4, symBinAddr: 0x100007BD8, symSize: 0xC }
+  - { offset: 0x1E9983, size: 0x8, addend: 0x0, symName: _block_copy_helper, symObjAddr: 0x32D0, symBinAddr: 0x100007BE4, symSize: 0x14 }
+  - { offset: 0x1E9997, size: 0x8, addend: 0x0, symName: _block_destroy_helper, symObjAddr: 0x32E4, symBinAddr: 0x100007BF8, symSize: 0x8 }
+  - { offset: 0x1E99AB, size: 0x8, addend: 0x0, symName: ___swift_instantiateConcreteTypeFromMangledNameAbstractV2, symObjAddr: 0x32EC, symBinAddr: 0x100007C00, symSize: 0x54 }
+  - { offset: 0x1E99BF, size: 0x8, addend: 0x0, symName: ___swift_closure_destructor.3, symObjAddr: 0x3340, symBinAddr: 0x100007C54, symSize: 0x2C }
+  - { offset: 0x1E99D3, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC13captureOutput_03didH04fromySo09AVCaptureH0C_So17CMSampleBufferRefaSo0K10ConnectionCtFyyScMYccfU1_TA', symObjAddr: 0x336C, symBinAddr: 0x100007C80, symSize: 0x10 }
+  - { offset: 0x1E99E7, size: 0x8, addend: 0x0, symName: ___swift_closure_destructor.9, symObjAddr: 0x337C, symBinAddr: 0x100007C90, symSize: 0x24 }
+  - { offset: 0x1E99FB, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC13captureOutput_03didH04fromySo09AVCaptureH0C_So17CMSampleBufferRefaSo0K10ConnectionCtFyyScMYccfU0_TA', symObjAddr: 0x33A0, symBinAddr: 0x100007CB4, symSize: 0x28 }
+  - { offset: 0x1E9A0F, size: 0x8, addend: 0x0, symName: '_$sypWOc', symObjAddr: 0x33E8, symBinAddr: 0x100007CFC, symSize: 0x3C }
+  - { offset: 0x1E9A23, size: 0x8, addend: 0x0, symName: ___swift_closure_destructor.15, symObjAddr: 0x34A8, symBinAddr: 0x100007DBC, symSize: 0x24 }
+  - { offset: 0x1E9A37, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC4stopyyFyyYbcfU_TA', symObjAddr: 0x34CC, symBinAddr: 0x100007DE0, symSize: 0x20 }
+  - { offset: 0x1E9A69, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC5startyyFyyScMYccfU1_TA', symObjAddr: 0x34EC, symBinAddr: 0x100007E00, symSize: 0x8 }
+  - { offset: 0x1E9A7D, size: 0x8, addend: 0x0, symName: ___swift__destructor, symObjAddr: 0x34F4, symBinAddr: 0x100007E08, symSize: 0x24 }
+  - { offset: 0x1E9A91, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC5startyyFySbYbcfU0_TA', symObjAddr: 0x3518, symBinAddr: 0x100007E2C, symSize: 0x8 }
+  - { offset: 0x1E9AA5, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC11setupAndRun33_ABB031F5E47607CDF8B855C6E36593FALLyyFyyScMYccfU_TA', symObjAddr: 0x3520, symBinAddr: 0x100007E34, symSize: 0x8 }
+  - { offset: 0x1E9AB9, size: 0x8, addend: 0x0, symName: ___swift_closure_destructor.44, symObjAddr: 0x3528, symBinAddr: 0x100007E3C, symSize: 0x2C }
+  - { offset: 0x1E9ACD, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC11setupAndRun33_ABB031F5E47607CDF8B855C6E36593FALLyyFyyScMYccfU0_TA', symObjAddr: 0x3554, symBinAddr: 0x100007E68, symSize: 0x8 }
+  - { offset: 0x1E9AE1, size: 0x8, addend: 0x0, symName: '_$sSS_yptWOh', symObjAddr: 0x355C, symBinAddr: 0x100007E70, symSize: 0x48 }
+  - { offset: 0x1E9AF5, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC5startyyFySbYbcfU0_yyScMYccfU0_TA', symObjAddr: 0x35A4, symBinAddr: 0x100007EB8, symSize: 0x8 }
+  - { offset: 0x1E9B09, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC5startyyFySbYbcfU0_yyYbcfU_TA', symObjAddr: 0x35AC, symBinAddr: 0x100007EC0, symSize: 0x20 }
+  - { offset: 0x1E9B47, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC5startyyF', symObjAddr: 0x0, symBinAddr: 0x100004964, symSize: 0x438 }
+  - { offset: 0x1E9BBF, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC5startyyFySbYbcfU0_', symObjAddr: 0x100C, symBinAddr: 0x100005970, symSize: 0x3BC }
+  - { offset: 0x1E9C61, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC5startyyFySbYbcfU0_yyScMYccfU0_', symObjAddr: 0x13C8, symBinAddr: 0x100005D2C, symSize: 0x78 }
+  - { offset: 0x1E9C99, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC5startyyFyyScMYccfU1_', symObjAddr: 0x14AC, symBinAddr: 0x100005E10, symSize: 0x78 }
+  - { offset: 0x1E9CEC, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC4stopyyF', symObjAddr: 0x438, symBinAddr: 0x100004D9C, symSize: 0x204 }
+  - { offset: 0x1EA245, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineCACycfc', symObjAddr: 0x6BC, symBinAddr: 0x100005020, symSize: 0x300 }
+  - { offset: 0x1EA346, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineCACycfcTo', symObjAddr: 0x9BC, symBinAddr: 0x100005320, symSize: 0x20 }
+  - { offset: 0x1EA397, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC11setupAndRun33_ABB031F5E47607CDF8B855C6E36593FALLyyF', symObjAddr: 0x9DC, symBinAddr: 0x100005340, symSize: 0x630 }
+  - { offset: 0x1EA522, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC11setupAndRun33_ABB031F5E47607CDF8B855C6E36593FALLyyFyyScMYccfU_', symObjAddr: 0x1524, symBinAddr: 0x100005E88, symSize: 0x78 }
+  - { offset: 0x1EA55A, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC11setupAndRun33_ABB031F5E47607CDF8B855C6E36593FALLyyFyyScMYccfU0_', symObjAddr: 0x159C, symBinAddr: 0x100005F00, symSize: 0xDC }
+  - { offset: 0x1EA659, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC13captureOutput_03didH04fromySo09AVCaptureH0C_So17CMSampleBufferRefaSo0K10ConnectionCtFyyScMYccfU_', symObjAddr: 0x1678, symBinAddr: 0x100005FDC, symSize: 0xE0 }
+  - { offset: 0x1EA724, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC13captureOutput_03didH04fromySo09AVCaptureH0C_So17CMSampleBufferRefaSo0K10ConnectionCtFyyScMYccfU0_', symObjAddr: 0x1758, symBinAddr: 0x1000060BC, symSize: 0x98 }
+  - { offset: 0x1EA759, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC13captureOutput_03didH04fromySo09AVCaptureH0C_So17CMSampleBufferRefaSo0K10ConnectionCtFyyScMYccfU1_', symObjAddr: 0x17F0, symBinAddr: 0x100006154, symSize: 0x7C }
+  - { offset: 0x1EA7DF, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC13captureOutput_03didH04fromySo09AVCaptureH0C_So17CMSampleBufferRefaSo0K10ConnectionCtFTo', symObjAddr: 0x186C, symBinAddr: 0x1000061D0, symSize: 0x88 }
+  - { offset: 0x1EA809, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineCfD', symObjAddr: 0x18F4, symBinAddr: 0x100006258, symSize: 0x34 }
+  - { offset: 0x1EA9AC, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineCACycfcSdycfU_Tf4d_n', symObjAddr: 0x231C, symBinAddr: 0x100006C80, symSize: 0xCC }
+  - { offset: 0x1EA9FF, size: 0x8, addend: 0x0, symName: '_$sSD17dictionaryLiteralSDyxq_Gx_q_td_tcfCSS_ypTt0g5Tf4g_n', symObjAddr: 0x23E8, symBinAddr: 0x100006D4C, symSize: 0x104 }
+  - { offset: 0x1EAAF2, size: 0x8, addend: 0x0, symName: '_$sSD17dictionaryLiteralSDyxq_Gx_q_td_tcfCSo13VNImageOptiona_ypTt0g5Tf4g_n', symObjAddr: 0x24EC, symBinAddr: 0x100006E50, symSize: 0xF4 }
+  - { offset: 0x1EACF3, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative14CameraPipelineC13captureOutput_03didH04fromySo09AVCaptureH0C_So17CMSampleBufferRefaSo0K10ConnectionCtFTf4dndn_n', symObjAddr: 0x2740, symBinAddr: 0x1000070A4, symSize: 0xB08 }
+  - { offset: 0x1EB466, size: 0x8, addend: 0x0, symName: '_$sSr15_stableSortImpl2byySbx_xtKXE_tKFySryxGz_SiztKXEfU_12CoreGraphics7CGFloatV_Tg5', symObjAddr: 0x120, symBinAddr: 0x1000080B0, symSize: 0x438 }
+  - { offset: 0x1EB597, size: 0x8, addend: 0x0, symName: '_$sSr15_stableSortImpl2byySbx_xtKXE_tKFySryxGz_SiztKXEfU_12CoreGraphics7CGFloatV_Tg5', symObjAddr: 0x120, symBinAddr: 0x1000080B0, symSize: 0x438 }
+  - { offset: 0x1EB93A, size: 0x8, addend: 0x0, symName: '_$sSr15_stableSortImpl2byySbx_xtKXE_tKFySryxGz_SiztKXEfU_Sd_Tg5', symObjAddr: 0x558, symBinAddr: 0x1000084E8, symSize: 0x438 }
+  - { offset: 0x1EBC32, size: 0x8, addend: 0x0, symName: '_$sSMsSKRzrlE14_insertionSort6within9sortedEnd2byySny5IndexSlQzG_AFSb7ElementSTQz_AItKXEtKFSry12CoreGraphics7CGFloatVG_Tg5', symObjAddr: 0x990, symBinAddr: 0x100008920, symSize: 0xD0 }
+  - { offset: 0x1EBCD9, size: 0x8, addend: 0x0, symName: '_$sSMsSKRzrlE14_insertionSort6within9sortedEnd2byySny5IndexSlQzG_AFSb7ElementSTQz_AItKXEtKFSrySdG_Tg5', symObjAddr: 0xA60, symBinAddr: 0x1000089F0, symSize: 0xD0 }
+  - { offset: 0x1EBD96, size: 0x8, addend: 0x0, symName: '_$sSr13_mergeTopRuns_6buffer2bySbSaySnySiGGz_SpyxGSbx_xtKXEtKF12CoreGraphics7CGFloatV_Tg5', symObjAddr: 0xB30, symBinAddr: 0x100008AC0, symSize: 0x280 }
+  - { offset: 0x1EBFC0, size: 0x8, addend: 0x0, symName: '_$sSr13_mergeTopRuns_6buffer2bySbSaySnySiGGz_SpyxGSbx_xtKXEtKFSd_Tg5', symObjAddr: 0xDB0, symBinAddr: 0x100008D40, symSize: 0x280 }
+  - { offset: 0x1EC20B, size: 0x8, addend: 0x0, symName: '_$ss12_ArrayBufferV20_consumeAndCreateNew14bufferIsUnique15minimumCapacity13growForAppendAByxGSb_SiSbtFSnySiG_Tgq5', symObjAddr: 0x1030, symBinAddr: 0x100008FC0, symSize: 0x118 }
+  - { offset: 0x1EC2B7, size: 0x8, addend: 0x0, symName: '_$ss6_merge3low3mid4high6buffer2bySbSpyxG_A3GSbx_xtKXEtKlF12CoreGraphics7CGFloatV_Tg5', symObjAddr: 0x1148, symBinAddr: 0x1000090D8, symSize: 0x304 }
+  - { offset: 0x1EC440, size: 0x8, addend: 0x0, symName: '_$ss6_merge3low3mid4high6buffer2bySbSpyxG_A3GSbx_xtKXEtKlFSd_Tg5', symObjAddr: 0x144C, symBinAddr: 0x1000093DC, symSize: 0x304 }
+  - { offset: 0x1EC5A8, size: 0x8, addend: 0x0, symName: '_$sSa6remove2atxSi_tFSnySiG_Tgq5', symObjAddr: 0x1750, symBinAddr: 0x1000096E0, symSize: 0x88 }
+  - { offset: 0x1EC601, size: 0x8, addend: 0x0, symName: '_$ss12_ArrayBufferV20_consumeAndCreateNewAByxGyFSnySiG_Tgq5', symObjAddr: 0x17D8, symBinAddr: 0x100009768, symSize: 0x14 }
+  - { offset: 0x1EC619, size: 0x8, addend: 0x0, symName: '_$ss15ContiguousArrayV16_createNewBuffer14bufferIsUnique15minimumCapacity13growForAppendySb_SiSbtF12CoreGraphics7CGFloatV_Tg5', symObjAddr: 0x17EC, symBinAddr: 0x10000977C, symSize: 0x1C }
+  - { offset: 0x1EC67E, size: 0x8, addend: 0x0, symName: '_$ss22_ContiguousArrayBufferV20_consumeAndCreateNew14bufferIsUnique15minimumCapacity13growForAppendAByxGSb_SiSbtF12CoreGraphics7CGFloatV_Tg5', symObjAddr: 0x1808, symBinAddr: 0x100009798, symSize: 0x118 }
+  - { offset: 0x1EC7BB, size: 0x8, addend: 0x0, symName: '_$ss22_ContiguousArrayBufferV20_consumeAndCreateNew14bufferIsUnique15minimumCapacity13growForAppendAByxGSb_SiSbtFSd_Tg5', symObjAddr: 0x1920, symBinAddr: 0x1000098B0, symSize: 0x118 }
+  - { offset: 0x1EC8AB, size: 0x8, addend: 0x0, symName: '_$ss22_ContiguousArrayBufferV20_consumeAndCreateNewAByxGyF12CoreGraphics7CGFloatV_Tg5', symObjAddr: 0x1A4C, symBinAddr: 0x1000099DC, symSize: 0x14 }
+  - { offset: 0x1EC8D8, size: 0x8, addend: 0x0, symName: '_$ss22_ContiguousArrayBufferV20_consumeAndCreateNewAByxGyFSd_Tg5', symObjAddr: 0x1A60, symBinAddr: 0x1000099F0, symSize: 0x14 }
+  - { offset: 0x1ED010, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10EyeMetricsO8openness_9imageSizeSdSgSo22VNFaceLandmarkRegion2DC_So6CGSizeVtFZTf4nnd_n', symObjAddr: 0x1A74, symBinAddr: 0x100009A04, symSize: 0x56C }
+  - { offset: 0x1EDBC1, size: 0x8, addend: 0x0, symName: '_$s16KeepMyEyesNative10EyeMetricsO6medianySdSaySdGFZTf4nd_n', symObjAddr: 0x1FE0, symBinAddr: 0x100009F70, symSize: 0xE0 }
+  - { offset: 0x1EDF61, size: 0x8, addend: 0x0, symName: '-[KMEFloatingPanel canBecomeKeyWindow]', symObjAddr: 0x0, symBinAddr: 0x10000A058, symSize: 0x8 }
+  - { offset: 0x1EDF80, size: 0x8, addend: 0x0, symName: _g_panel, symObjAddr: 0x124C0, symBinAddr: 0x10001A350, symSize: 0x0 }
+  - { offset: 0x1EDF9B, size: 0x8, addend: 0x0, symName: _g_dragMonitor, symObjAddr: 0x124C8, symBinAddr: 0x10001A358, symSize: 0x0 }
+  - { offset: 0x1EDFDE, size: 0x8, addend: 0x0, symName: _g_trackingArea, symObjAddr: 0x124D0, symBinAddr: 0x10001A360, symSize: 0x0 }
+  - { offset: 0x1EDFF9, size: 0x8, addend: 0x0, symName: _g_collapseTimer, symObjAddr: 0x124D8, symBinAddr: 0x10001A368, symSize: 0x0 }
+  - { offset: 0x1EE014, size: 0x8, addend: 0x0, symName: _g_ignoreHoverUntil, symObjAddr: 0x124E0, symBinAddr: 0x10001A370, symSize: 0x0 }
+  - { offset: 0x1EE02F, size: 0x8, addend: 0x0, symName: _g_expandedBox, symObjAddr: 0x124E8, symBinAddr: 0x10001A378, symSize: 0x0 }
+  - { offset: 0x1EE04A, size: 0x8, addend: 0x0, symName: _g_collapsedBox, symObjAddr: 0x124F0, symBinAddr: 0x10001A380, symSize: 0x0 }
+  - { offset: 0x1EE060, size: 0x8, addend: 0x0, symName: _g_titleLabel, symObjAddr: 0x124F8, symBinAddr: 0x10001A388, symSize: 0x0 }
+  - { offset: 0x1EE07B, size: 0x8, addend: 0x0, symName: _g_detailLabel, symObjAddr: 0x12500, symBinAddr: 0x10001A390, symSize: 0x0 }
+  - { offset: 0x1EE091, size: 0x8, addend: 0x0, symName: _g_countLabel, symObjAddr: 0x12508, symBinAddr: 0x10001A398, symSize: 0x0 }
+  - { offset: 0x1EE0A7, size: 0x8, addend: 0x0, symName: _g_expandedCountLabel, symObjAddr: 0x12510, symBinAddr: 0x10001A3A0, symSize: 0x0 }
+  - { offset: 0x1EE0BD, size: 0x8, addend: 0x0, symName: _g_expandedRestLabel, symObjAddr: 0x12518, symBinAddr: 0x10001A3A8, symSize: 0x0 }
+  - { offset: 0x1EE0D3, size: 0x8, addend: 0x0, symName: _g_statusLabel, symObjAddr: 0x12520, symBinAddr: 0x10001A3B0, symSize: 0x0 }
+  - { offset: 0x1EE0E9, size: 0x8, addend: 0x0, symName: _g_collapsedStatusLabel, symObjAddr: 0x12528, symBinAddr: 0x10001A3B8, symSize: 0x0 }
+  - { offset: 0x1EE0FF, size: 0x8, addend: 0x0, symName: _g_contentLayer, symObjAddr: 0x12530, symBinAddr: 0x10001A3C0, symSize: 0x0 }
+  - { offset: 0x1EE11A, size: 0x8, addend: 0x0, symName: _g_screenWatchTimer, symObjAddr: 0x12538, symBinAddr: 0x10001A3C8, symSize: 0x0 }
+  - { offset: 0x1EE130, size: 0x8, addend: 0x0, symName: _g_ignoreFollowUntil, symObjAddr: 0x12540, symBinAddr: 0x10001A3D0, symSize: 0x0 }
+  - { offset: 0x1EE13A, size: 0x8, addend: 0x0, symName: '+[KMEActionTarget shared]', symObjAddr: 0x308, symBinAddr: 0x10000A360, symSize: 0x30 }
+  - { offset: 0x1EE164, size: 0x8, addend: 0x0, symName: _shared.instance, symObjAddr: 0x12550, symBinAddr: 0x10001A3E0, symSize: 0x0 }
+  - { offset: 0x1EE17A, size: 0x8, addend: 0x0, symName: _shared.onceToken, symObjAddr: 0x12558, symBinAddr: 0x10001A3E8, symSize: 0x0 }
+  - { offset: 0x1EE1E0, size: 0x8, addend: 0x0, symName: _g_tweenTimer, symObjAddr: 0x12580, symBinAddr: 0x10001A410, symSize: 0x0 }
+  - { offset: 0x1EE1EA, size: 0x8, addend: 0x0, symName: '+[KMEFocusWatcher shared]', symObjAddr: 0x604, symBinAddr: 0x10000A65C, symSize: 0x30 }
+  - { offset: 0x1EE216, size: 0x8, addend: 0x0, symName: _shared.instance.27, symObjAddr: 0x12588, symBinAddr: 0x10001A418, symSize: 0x0 }
+  - { offset: 0x1EE22D, size: 0x8, addend: 0x0, symName: _shared.onceToken.28, symObjAddr: 0x12590, symBinAddr: 0x10001A420, symSize: 0x0 }
+  - { offset: 0x1EE28D, size: 0x8, addend: 0x0, symName: _g_robotCollapsed, symObjAddr: 0x125B0, symBinAddr: 0x10001A440, symSize: 0x0 }
+  - { offset: 0x1EE2FC, size: 0x8, addend: 0x0, symName: _g_robotExpanded, symObjAddr: 0x125B8, symBinAddr: 0x10001A448, symSize: 0x0 }
+  - { offset: 0x1EE312, size: 0x8, addend: 0x0, symName: _g_expanded, symObjAddr: 0x12548, symBinAddr: 0x10001A3D8, symSize: 0x0 }
+  - { offset: 0x1EE330, size: 0x8, addend: 0x0, symName: _g_on_rest, symObjAddr: 0x12560, symBinAddr: 0x10001A3F0, symSize: 0x0 }
+  - { offset: 0x1EE34C, size: 0x8, addend: 0x0, symName: _g_on_close, symObjAddr: 0x12568, symBinAddr: 0x10001A3F8, symSize: 0x0 }
+  - { offset: 0x1EE362, size: 0x8, addend: 0x0, symName: _g_on_open_main, symObjAddr: 0x12570, symBinAddr: 0x10001A400, symSize: 0x0 }
+  - { offset: 0x1EE378, size: 0x8, addend: 0x0, symName: _g_on_skip, symObjAddr: 0x12578, symBinAddr: 0x10001A408, symSize: 0x0 }
+  - { offset: 0x1EE3B2, size: 0x8, addend: 0x0, symName: _g_tweenStart, symObjAddr: 0x125C0, symBinAddr: 0x10001A450, symSize: 0x0 }
+  - { offset: 0x1EE3C9, size: 0x8, addend: 0x0, symName: _g_tweenFrom.0, symObjAddr: 0x125C8, symBinAddr: 0x10001A458, symSize: 0x0 }
+  - { offset: 0x1EE3D4, size: 0x8, addend: 0x0, symName: _g_tweenFrom.1, symObjAddr: 0x125D0, symBinAddr: 0x10001A460, symSize: 0x0 }
+  - { offset: 0x1EE3DF, size: 0x8, addend: 0x0, symName: _g_tweenFrom.2, symObjAddr: 0x125D8, symBinAddr: 0x10001A468, symSize: 0x0 }
+  - { offset: 0x1EE3EA, size: 0x8, addend: 0x0, symName: _g_tweenFrom.3, symObjAddr: 0x125E0, symBinAddr: 0x10001A470, symSize: 0x0 }
+  - { offset: 0x1EE403, size: 0x8, addend: 0x0, symName: _g_tweenTarget.0, symObjAddr: 0x125E8, symBinAddr: 0x10001A478, symSize: 0x0 }
+  - { offset: 0x1EE40E, size: 0x8, addend: 0x0, symName: _g_tweenTarget.1, symObjAddr: 0x125F0, symBinAddr: 0x10001A480, symSize: 0x0 }
+  - { offset: 0x1EE419, size: 0x8, addend: 0x0, symName: _g_tweenTarget.2, symObjAddr: 0x125F8, symBinAddr: 0x10001A488, symSize: 0x0 }
+  - { offset: 0x1EE424, size: 0x8, addend: 0x0, symName: _g_tweenTarget.3, symObjAddr: 0x12600, symBinAddr: 0x10001A490, symSize: 0x0 }
+  - { offset: 0x1EE456, size: 0x8, addend: 0x0, symName: _g_followEnabled, symObjAddr: 0x12598, symBinAddr: 0x10001A428, symSize: 0x0 }
+  - { offset: 0x1EE473, size: 0x8, addend: 0x0, symName: _g_alertUntil, symObjAddr: 0x125A0, symBinAddr: 0x10001A430, symSize: 0x0 }
+  - { offset: 0x1EE489, size: 0x8, addend: 0x0, symName: _g_stateBeforeAlert, symObjAddr: 0x125A8, symBinAddr: 0x10001A438, symSize: 0x0 }
+  - { offset: 0x1EE4A4, size: 0x8, addend: 0x0, symName: _g_robotState, symObjAddr: 0x12638, symBinAddr: 0x10001A4C8, symSize: 0x0 }
+  - { offset: 0x1EE4CF, size: 0x8, addend: 0x0, symName: _g_dragStartMouseX, symObjAddr: 0x12640, symBinAddr: 0x10001A4D0, symSize: 0x0 }
+  - { offset: 0x1EE4E5, size: 0x8, addend: 0x0, symName: _g_dragStartPanelX, symObjAddr: 0x12648, symBinAddr: 0x10001A4D8, symSize: 0x0 }
+  - { offset: 0x1EE4FB, size: 0x8, addend: 0x0, symName: _g_isDragging, symObjAddr: 0x12650, symBinAddr: 0x10001A4E0, symSize: 0x0 }
+  - { offset: 0x1EE539, size: 0x8, addend: 0x0, symName: '-[KMEFloatingPanel canBecomeKeyWindow]', symObjAddr: 0x0, symBinAddr: 0x10000A058, symSize: 0x8 }
+  - { offset: 0x1EE56C, size: 0x8, addend: 0x0, symName: '-[KMEFloatingPanel canBecomeMainWindow]', symObjAddr: 0x8, symBinAddr: 0x10000A060, symSize: 0x8 }
+  - { offset: 0x1EE59F, size: 0x8, addend: 0x0, symName: '-[KMEFloatingPanel constrainFrameRect:toScreen:]', symObjAddr: 0x10, symBinAddr: 0x10000A068, symSize: 0x4 }
+  - { offset: 0x1EE5EE, size: 0x8, addend: 0x0, symName: '-[KMEFloatingContentView acceptsFirstMouse:]', symObjAddr: 0x14, symBinAddr: 0x10000A06C, symSize: 0x8 }
+  - { offset: 0x1EE62D, size: 0x8, addend: 0x0, symName: '-[KMEFloatingContentView updateTrackingAreas]', symObjAddr: 0x1C, symBinAddr: 0x10000A074, symSize: 0xB0 }
+  - { offset: 0x1EE660, size: 0x8, addend: 0x0, symName: '-[KMEFloatingContentView mouseEntered:]', symObjAddr: 0xCC, symBinAddr: 0x10000A124, symSize: 0x60 }
+  - { offset: 0x1EE6B4, size: 0x8, addend: 0x0, symName: _KMESetExpanded, symObjAddr: 0x12C, symBinAddr: 0x10000A184, symSize: 0x144 }
+  - { offset: 0x1EE7F3, size: 0x8, addend: 0x0, symName: _KMECollapsedWidth, symObjAddr: 0x2964, symBinAddr: 0x10000C6CC, symSize: 0x78 }
+  - { offset: 0x1EE820, size: 0x8, addend: 0x0, symName: _KMELayoutBoxes, symObjAddr: 0x29DC, symBinAddr: 0x10000C744, symSize: 0x128 }
+  - { offset: 0x1EE8E0, size: 0x8, addend: 0x0, symName: _KMEChosenScreen, symObjAddr: 0xB80, symBinAddr: 0x10000ABD8, symSize: 0x380 }
+  - { offset: 0x1EEA4A, size: 0x8, addend: 0x0, symName: _KMEFrameForSize, symObjAddr: 0x2B04, symBinAddr: 0x10000C86C, symSize: 0x138 }
+  - { offset: 0x1EEBC3, size: 0x8, addend: 0x0, symName: _KMEAnimateFrame, symObjAddr: 0x2C3C, symBinAddr: 0x10000C9A4, symSize: 0x148 }
+  - { offset: 0x1EEBFA, size: 0x8, addend: 0x0, symName: _KMESetExpanded.cold.1, symObjAddr: 0x3998, symBinAddr: 0x10000D714, symSize: 0x4 }
+  - { offset: 0x1EEC12, size: 0x8, addend: 0x0, symName: '-[KMEFloatingContentView mouseExited:]', symObjAddr: 0x270, symBinAddr: 0x10000A2C8, symSize: 0x98 }
+  - { offset: 0x1EEC4D, size: 0x8, addend: 0x0, symName: '+[KMEActionTarget shared].cold.1', symObjAddr: 0x399C, symBinAddr: 0x10000D718, symSize: 0x14 }
+  - { offset: 0x1EEC69, size: 0x8, addend: 0x0, symName: '+[KMEActionTarget shared].cold.1', symObjAddr: 0x399C, symBinAddr: 0x10000D718, symSize: 0x14 }
+  - { offset: 0x1EEC7B, size: 0x8, addend: 0x0, symName: '___25+[KMEActionTarget shared]_block_invoke', symObjAddr: 0x338, symBinAddr: 0x10000A390, symSize: 0x2C }
+  - { offset: 0x1EECA2, size: 0x8, addend: 0x0, symName: '-[KMEActionTarget onRest]', symObjAddr: 0x364, symBinAddr: 0x10000A3BC, symSize: 0x14 }
+  - { offset: 0x1EECDD, size: 0x8, addend: 0x0, symName: '-[KMEActionTarget onClose]', symObjAddr: 0x378, symBinAddr: 0x10000A3D0, symSize: 0x14 }
+  - { offset: 0x1EED18, size: 0x8, addend: 0x0, symName: '-[KMEActionTarget onOpenMain]', symObjAddr: 0x38C, symBinAddr: 0x10000A3E4, symSize: 0x14 }
+  - { offset: 0x1EED53, size: 0x8, addend: 0x0, symName: '-[KMEActionTarget onSkip]', symObjAddr: 0x3A0, symBinAddr: 0x10000A3F8, symSize: 0x14 }
+  - { offset: 0x1EEE0D, size: 0x8, addend: 0x0, symName: '-[KMEActionTarget springTick]', symObjAddr: 0x3B4, symBinAddr: 0x10000A40C, symSize: 0x144 }
+  - { offset: 0x1EEEE1, size: 0x8, addend: 0x0, symName: '-[KMEActionTarget collapseIfIdle]', symObjAddr: 0x4F8, symBinAddr: 0x10000A550, symSize: 0x10C }
+  - { offset: 0x1EEF48, size: 0x8, addend: 0x0, symName: '+[KMEFocusWatcher shared].cold.1', symObjAddr: 0x39B0, symBinAddr: 0x10000D72C, symSize: 0x14 }
+  - { offset: 0x1EEF64, size: 0x8, addend: 0x0, symName: '+[KMEFocusWatcher shared].cold.1', symObjAddr: 0x39B0, symBinAddr: 0x10000D72C, symSize: 0x14 }
+  - { offset: 0x1EEF77, size: 0x8, addend: 0x0, symName: '___25+[KMEFocusWatcher shared]_block_invoke', symObjAddr: 0x634, symBinAddr: 0x10000A68C, symSize: 0x2C }
+  - { offset: 0x1EEFA0, size: 0x8, addend: 0x0, symName: '-[KMEFocusWatcher start]', symObjAddr: 0x660, symBinAddr: 0x10000A6B8, symSize: 0x10C }
+  - { offset: 0x1EEFD4, size: 0x8, addend: 0x0, symName: '-[KMEFocusWatcher stop]', symObjAddr: 0x76C, symBinAddr: 0x10000A7C4, symSize: 0xCC }
+  - { offset: 0x1EF008, size: 0x8, addend: 0x0, symName: '-[KMEFocusWatcher onFrontmostChange]', symObjAddr: 0x838, symBinAddr: 0x10000A890, symSize: 0x58 }
+  - { offset: 0x1EF065, size: 0x8, addend: 0x0, symName: '___36-[KMEFocusWatcher onFrontmostChange]_block_invoke', symObjAddr: 0x890, symBinAddr: 0x10000A8E8, symSize: 0x8 }
+  - { offset: 0x1EF0A7, size: 0x8, addend: 0x0, symName: ___copy_helper_block_e8_32s, symObjAddr: 0x898, symBinAddr: 0x10000A8F0, symSize: 0x8 }
+  - { offset: 0x1EF0CE, size: 0x8, addend: 0x0, symName: ___destroy_helper_block_e8_32s, symObjAddr: 0x8A0, symBinAddr: 0x10000A8F8, symSize: 0x8 }
+  - { offset: 0x1EF0ED, size: 0x8, addend: 0x0, symName: '-[KMEFocusWatcher onScreenChange]', symObjAddr: 0x8A8, symBinAddr: 0x10000A900, symSize: 0x58 }
+  - { offset: 0x1EF137, size: 0x8, addend: 0x0, symName: '___33-[KMEFocusWatcher onScreenChange]_block_invoke', symObjAddr: 0x900, symBinAddr: 0x10000A958, symSize: 0x8 }
+  - { offset: 0x1EF179, size: 0x8, addend: 0x0, symName: '-[KMEFocusWatcher onTick]', symObjAddr: 0x908, symBinAddr: 0x10000A960, symSize: 0x4 }
+  - { offset: 0x1EF263, size: 0x8, addend: 0x0, symName: '-[KMEFocusWatcher refresh]', symObjAddr: 0x90C, symBinAddr: 0x10000A964, symSize: 0x274 }
+  - { offset: 0x1EF3E7, size: 0x8, addend: 0x0, symName: _KMEScreenID, symObjAddr: 0x2EEC, symBinAddr: 0x10000CC54, symSize: 0x70 }
+  - { offset: 0x1EF422, size: 0x8, addend: 0x0, symName: '-[KMEFocusWatcher refresh].cold.1', symObjAddr: 0x39C4, symBinAddr: 0x10000D740, symSize: 0x24 }
+  - { offset: 0x1EF59A, size: 0x8, addend: 0x0, symName: _KMEScreenContainingPoint, symObjAddr: 0x2F5C, symBinAddr: 0x10000CCC4, symSize: 0x14C }
+  - { offset: 0x1EF5E6, size: 0x8, addend: 0x0, symName: '-[KMERobotView initWithFrame:]', symObjAddr: 0xF00, symBinAddr: 0x10000AF58, symSize: 0xA4 }
+  - { offset: 0x1EF62B, size: 0x8, addend: 0x0, symName: '-[KMERobotView dealloc]', symObjAddr: 0xFA4, symBinAddr: 0x10000AFFC, symSize: 0x50 }
+  - { offset: 0x1EF65F, size: 0x8, addend: 0x0, symName: '-[KMERobotView advance:]', symObjAddr: 0xFF4, symBinAddr: 0x10000B04C, symSize: 0x1C }
+  - { offset: 0x1EF69E, size: 0x8, addend: 0x0, symName: '-[KMERobotView eyesClosedForState:]', symObjAddr: 0x1010, symBinAddr: 0x10000B068, symSize: 0x54 }
+  - { offset: 0x1EF6E5, size: 0x8, addend: 0x0, symName: '-[KMERobotView colorForChar:state:]', symObjAddr: 0x1064, symBinAddr: 0x10000B0BC, symSize: 0x14C }
+  - { offset: 0x1EF757, size: 0x8, addend: 0x0, symName: '-[KMERobotView drawRect:]', symObjAddr: 0x11B0, symBinAddr: 0x10000B208, symSize: 0x524 }
+  - { offset: 0x1EF9D2, size: 0x8, addend: 0x0, symName: '-[KMERobotView drawRect:].cold.2', symObjAddr: 0x3A0C, symBinAddr: 0x10000D788, symSize: 0x24 }
+  - { offset: 0x1EFA18, size: 0x8, addend: 0x0, symName: '-[KMERobotView drawRect:].cold.1', symObjAddr: 0x39E8, symBinAddr: 0x10000D764, symSize: 0x24 }
+  - { offset: 0x1EFA5E, size: 0x8, addend: 0x0, symName: '-[KMERobotView masterState]', symObjAddr: 0x16D4, symBinAddr: 0x10000B72C, symSize: 0x10 }
+  - { offset: 0x1EFA96, size: 0x8, addend: 0x0, symName: '-[KMERobotView setMasterState:]', symObjAddr: 0x16E4, symBinAddr: 0x10000B73C, symSize: 0x10 }
+  - { offset: 0x1EFAD4, size: 0x8, addend: 0x0, symName: '-[KMERobotView .cxx_destruct]', symObjAddr: 0x16F4, symBinAddr: 0x10000B74C, symSize: 0x14 }
+  - { offset: 0x1EFB08, size: 0x8, addend: 0x0, symName: _kme_float_init, symObjAddr: 0x1708, symBinAddr: 0x10000B760, symSize: 0x24 }
+  - { offset: 0x1EFB5C, size: 0x8, addend: 0x0, symName: _kme_float_set_count, symObjAddr: 0x172C, symBinAddr: 0x10000B784, symSize: 0x58 }
+  - { offset: 0x1EFB9B, size: 0x8, addend: 0x0, symName: ___kme_float_set_count_block_invoke, symObjAddr: 0x1784, symBinAddr: 0x10000B7DC, symSize: 0x74 }
+  - { offset: 0x1EFBF9, size: 0x8, addend: 0x0, symName: _KMEBuildPanel, symObjAddr: 0x18C8, symBinAddr: 0x10000B850, symSize: 0xAB0 }
+  - { offset: 0x1F0083, size: 0x8, addend: 0x0, symName: _KMELabel, symObjAddr: 0x30D8, symBinAddr: 0x10000CE40, symSize: 0x14C }
+  - { offset: 0x1F0101, size: 0x8, addend: 0x0, symName: _KMEStatusColor, symObjAddr: 0x3224, symBinAddr: 0x10000CF8C, symSize: 0xA8 }
+  - { offset: 0x1F011C, size: 0x8, addend: 0x0, symName: _KMEHairline, symObjAddr: 0x32CC, symBinAddr: 0x10000D034, symSize: 0xC4 }
+  - { offset: 0x1F0156, size: 0x8, addend: 0x0, symName: _KMEAddStat, symObjAddr: 0x3390, symBinAddr: 0x10000D0F8, symSize: 0x1A0 }
+  - { offset: 0x1F02A2, size: 0x8, addend: 0x0, symName: _KMEButton, symObjAddr: 0x3530, symBinAddr: 0x10000D298, symSize: 0x170 }
+  - { offset: 0x1F032E, size: 0x8, addend: 0x0, symName: _KMEBuildPanel.cold.1, symObjAddr: 0x3A30, symBinAddr: 0x10000D7AC, symSize: 0x4 }
+  - { offset: 0x1F0346, size: 0x8, addend: 0x0, symName: _kme_float_show, symObjAddr: 0x2378, symBinAddr: 0x10000C300, symSize: 0x14 }
+  - { offset: 0x1F0391, size: 0x8, addend: 0x0, symName: ___kme_float_show_block_invoke, symObjAddr: 0x238C, symBinAddr: 0x10000C314, symSize: 0x120 }
+  - { offset: 0x1F044D, size: 0x8, addend: 0x0, symName: ___kme_float_show_block_invoke.cold.1, symObjAddr: 0x3A34, symBinAddr: 0x10000D7B0, symSize: 0x4 }
+  - { offset: 0x1F0465, size: 0x8, addend: 0x0, symName: _kme_float_hide, symObjAddr: 0x24AC, symBinAddr: 0x10000C434, symSize: 0x14 }
+  - { offset: 0x1F048B, size: 0x8, addend: 0x0, symName: ___kme_float_hide_block_invoke, symObjAddr: 0x24C0, symBinAddr: 0x10000C448, symSize: 0x5C }
+  - { offset: 0x1F04B4, size: 0x8, addend: 0x0, symName: _KMESetRobotState, symObjAddr: 0x26EC, symBinAddr: 0x10000C4A4, symSize: 0x1AC }
+  - { offset: 0x1F0525, size: 0x8, addend: 0x0, symName: _kme_float_set_state, symObjAddr: 0x28E8, symBinAddr: 0x10000C650, symSize: 0x58 }
+  - { offset: 0x1F0564, size: 0x8, addend: 0x0, symName: ___kme_float_set_state_block_invoke, symObjAddr: 0x2940, symBinAddr: 0x10000C6A8, symSize: 0x24 }
+  - { offset: 0x1F05BE, size: 0x8, addend: 0x0, symName: _KMELayoutBoxes.cold.1, symObjAddr: 0x3A38, symBinAddr: 0x10000D7B4, symSize: 0x4 }
+  - { offset: 0x1F05D6, size: 0x8, addend: 0x0, symName: _KMELayoutBoxes.cold.2, symObjAddr: 0x3A3C, symBinAddr: 0x10000D7B8, symSize: 0x4 }
+  - { offset: 0x1F06A4, size: 0x8, addend: 0x0, symName: _KMEOffsetKeyForScreen, symObjAddr: 0x2EA0, symBinAddr: 0x10000CC08, symSize: 0x4C }
+  - { offset: 0x1F06F9, size: 0x8, addend: 0x0, symName: _KMEClampX, symObjAddr: 0x2E30, symBinAddr: 0x10000CB98, symSize: 0x70 }
+  - { offset: 0x1F078B, size: 0x8, addend: 0x0, symName: ___KMECollapsedHeight_block_invoke, symObjAddr: 0x2D84, symBinAddr: 0x10000CAEC, symSize: 0xAC }
+  - { offset: 0x1F083D, size: 0x8, addend: 0x0, symName: ___KMERobotClosedRows_block_invoke, symObjAddr: 0x30A8, symBinAddr: 0x10000CE10, symSize: 0x18 }
+  - { offset: 0x1F0866, size: 0x8, addend: 0x0, symName: ___KMERobotOpenRows_block_invoke, symObjAddr: 0x30C0, symBinAddr: 0x10000CE28, symSize: 0x18 }
+  - { offset: 0x1F08F8, size: 0x8, addend: 0x0, symName: ___KMESetupDragMonitor_block_invoke, symObjAddr: 0x36A0, symBinAddr: 0x10000D408, symSize: 0x2F8 }
+  - { offset: 0x1F0B74, size: 0x8, addend: 0x0, symName: _OUTLINED_FUNCTION_0, symObjAddr: 0x3A40, symBinAddr: 0x10000D700, symSize: 0x14 }
+...

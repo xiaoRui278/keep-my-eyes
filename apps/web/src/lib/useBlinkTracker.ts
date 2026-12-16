@@ -47,6 +47,8 @@ export function useBlinkTracker({ enabled, source, openBaseline, onEvent, needPo
   const detectorRef = useRef<BlinkDetector | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef(0);
+  /** 自适应基线窗口：最近 120 帧的睁眼 EAR（只计 detector 处于 open 态的帧） */
+  const recentEarRef = useRef<number[]>([]);
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
   const onFrameRef = useRef(onFrame);
@@ -79,6 +81,7 @@ export function useBlinkTracker({ enabled, source, openBaseline, onEvent, needPo
     if (videoRef.current) videoRef.current.srcObject = null;
     detectorRef.current?.reset();
     landmarkerRef.current = null;
+    recentEarRef.current = [];
     setStatus("idle");
     setEar(null);
   }, []);
@@ -141,7 +144,21 @@ export function useBlinkTracker({ enabled, source, openBaseline, onEvent, needPo
               onFrameRef.current?.({ ear: null, matrix: null, distanceRatio: null });
             } else {
               setEar(r.ear);
+              // 自适应基线（未手动标定时启用，openBaseline>0 则完全尊重标定值）：
+              // 取最近 120 帧睁眼 EAR 的中位数。只计 detector 处于 open 态时喂入的帧，
+              // 闭眼/休息遮罩期间的帧绝不入窗，否则中位数会被拉塌导致判定失灵。
+              // spike（Vision 链路）已验证此方案显著提升个体适配度。
+              const wasOpen = detectorRef.current!.eyeState === "open";
               const ev = detectorRef.current!.feed(r.ear);
+              if (wasOpen && useAppStore.getState().settings.openBaseline === 0) {
+                const win = recentEarRef.current;
+                win.push(r.ear);
+                if (win.length > 120) win.shift();
+                if (win.length >= 30) {
+                  const sorted = [...win].sort((a, b) => a - b);
+                  detectorRef.current!.setOpenBaseline(sorted[Math.floor(sorted.length / 2)]);
+                }
+              }
               if (ev) onEventRef.current(ev);
               onFrameRef.current?.({
                 ear: r.ear,

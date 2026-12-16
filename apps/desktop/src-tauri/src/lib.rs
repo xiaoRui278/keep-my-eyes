@@ -336,6 +336,14 @@ fn set_floating_state(state: i32) -> Result<(), String> {
     Ok(())
 }
 
+/// 实时检测开关状态同步到浮窗（eye / eye.slash 切换图标）。其他平台无浮窗实现。
+#[tauri::command]
+fn set_floating_detect_enabled(enabled: bool) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    platform::floating::set_detect_enabled(enabled);
+    Ok(())
+}
+
 /// 更新浮窗今日眨眼数（收起态右侧 + 展开态数据格）。
 #[tauri::command]
 fn set_floating_count(count: i32) -> Result<(), String> {
@@ -629,6 +637,7 @@ pub fn run() {
             get_schedule_state,
             show_floating_window,
             hide_floating_window,
+            set_floating_detect_enabled,
             pop_floating_window,
             set_floating_state,
             set_floating_count,

@@ -1,0 +1,4 @@
+module NativePanel {
+umbrella header "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/Sources/NativePanel/include/NativePanel.h"
+export *
+}

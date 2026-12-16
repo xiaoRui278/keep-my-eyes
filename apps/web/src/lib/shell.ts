@@ -159,6 +159,13 @@ export async function shellSetFloatingState(state: 0 | 1 | 2 | 3): Promise<void>
   await invoke("set_floating_state", { state });
 }
 
+/** 同步实时检测开关到浮窗：驱动 eye / eye.slash 切换按钮图标与配色 */
+export async function shellSetFloatingDetectEnabled(enabled: boolean): Promise<void> {
+  if (!isDesktopShell()) return;
+  const { invoke } = await tauri();
+  await invoke("set_floating_detect_enabled", { enabled });
+}
+
 /** 更新浮窗今日眨眼数（收起态右侧 + 展开态数据格） */
 export async function shellSetFloatingCount(count: number): Promise<void> {
   if (!isDesktopShell()) return;
@@ -185,18 +192,20 @@ export async function shellOnRestApproaching(
   return un;
 }
 
-/** 订阅原生浮窗按钮事件：rest-now（立即休息）/ skip（跳过这次）/ closed（关闭浮窗） */
+/** 订阅原生浮窗按钮事件：rest-now（立即休息）/ skip（跳过这次）/ closed（关闭浮窗）/ toggle-detect（点击状态徽标开关实时检测） */
 export async function shellOnFloatingEvent(
-  cb: (event: "rest-now" | "skip" | "closed") => void
+  cb: (event: "rest-now" | "skip" | "closed" | "toggle-detect") => void
 ): Promise<() => void> {
   if (!isDesktopShell()) return () => {};
   const { listen } = await import("@tauri-apps/api/event");
   const offRest = await listen("floating-rest-now", () => cb("rest-now"));
   const offSkip = await listen("floating-skip", () => cb("skip"));
   const offClosed = await listen("floating-closed", () => cb("closed"));
+  const offToggle = await listen("floating-toggle-detect", () => cb("toggle-detect"));
   return () => {
     offRest();
     offSkip();
     offClosed();
+    offToggle();
   };
 }

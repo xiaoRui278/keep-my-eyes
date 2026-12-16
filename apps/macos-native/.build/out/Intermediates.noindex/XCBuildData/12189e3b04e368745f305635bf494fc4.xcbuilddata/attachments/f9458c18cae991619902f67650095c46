@@ -1,0 +1,41 @@
+{
+  "" : {
+    "const-values" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/KeepMyEyesNative-primary.swiftconstvalues",
+    "dependencies" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/KeepMyEyesNative-primary.d",
+    "diagnostics" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/KeepMyEyesNative-primary.dia",
+    "emit-module-dependencies" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/KeepMyEyesNative-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/KeepMyEyesNative-primary-emit-module.dia",
+    "pch" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/KeepMyEyesNative-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/KeepMyEyesNative-primary.swiftdeps"
+  },
+  "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/Sources/KeepMyEyesNative/AppDelegate.swift" : {
+    "index-unit-output-path" : "/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/AppDelegate.o",
+    "llvm-bc" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/AppDelegate.bc",
+    "object" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/AppDelegate.o"
+  },
+  "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/Sources/KeepMyEyesNative/BlinkDetector.swift" : {
+    "index-unit-output-path" : "/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/BlinkDetector.o",
+    "llvm-bc" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/BlinkDetector.bc",
+    "object" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/BlinkDetector.o"
+  },
+  "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/Sources/KeepMyEyesNative/BlinkTypes.swift" : {
+    "index-unit-output-path" : "/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/BlinkTypes.o",
+    "llvm-bc" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/BlinkTypes.bc",
+    "object" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/BlinkTypes.o"
+  },
+  "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/Sources/KeepMyEyesNative/CameraPipeline.swift" : {
+    "index-unit-output-path" : "/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/CameraPipeline.o",
+    "llvm-bc" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/CameraPipeline.bc",
+    "object" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/CameraPipeline.o"
+  },
+  "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/Sources/KeepMyEyesNative/EyeMetrics.swift" : {
+    "index-unit-output-path" : "/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/EyeMetrics.o",
+    "llvm-bc" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/EyeMetrics.bc",
+    "object" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/EyeMetrics.o"
+  },
+  "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/Sources/KeepMyEyesNative/main.swift" : {
+    "index-unit-output-path" : "/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/main.o",
+    "llvm-bc" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/main.bc",
+    "object" : "/Users/wangxiaorui/Documents/16-projects/private-projects/17-ai/39-keep-my-eyes/apps/macos-native/.build/out/Intermediates.noindex/KeepMyEyesNative.build/Release/KeepMyEyesNative-p.build/Objects-normal/arm64/main.o"
+  }
+}

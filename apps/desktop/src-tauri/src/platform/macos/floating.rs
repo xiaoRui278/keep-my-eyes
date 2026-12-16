@@ -14,6 +14,8 @@ unsafe extern "C" {
         on_open_main: extern "C" fn(),
         on_skip: extern "C" fn(),
     );
+    fn kme_float_on_toggle_detect(cb: extern "C" fn());
+    fn kme_float_set_detect_enabled(enabled: i32);
     fn kme_float_show();
     fn kme_float_hide();
     fn kme_float_pop(title: *const std::ffi::c_char, detail: *const std::ffi::c_char);
@@ -58,11 +60,20 @@ extern "C" fn on_skip_clicked() {
     }
 }
 
+extern "C" fn on_toggle_detect_clicked() {
+    // 点击浮窗状态徽标（待机/检测中）：前端翻转 continuousBlinkEnabled，
+    // CameraMonitor 随之启停摄像头，状态变化又回流到徽标文案，闭环。
+    if let Some(app) = APP_HANDLE.get() {
+        let _ = app.emit("floating-toggle-detect", ());
+    }
+}
+
 /// setup 时调用：注册回调 + 保存 AppHandle。
 pub fn init(app: tauri::AppHandle) {
     let _ = APP_HANDLE.set(app);
     unsafe {
-        kme_float_init(on_rest_clicked, on_close_clicked, on_open_main_clicked, on_skip_clicked)
+        kme_float_init(on_rest_clicked, on_close_clicked, on_open_main_clicked, on_skip_clicked);
+        kme_float_on_toggle_detect(on_toggle_detect_clicked);
     };
 }
 
@@ -84,6 +95,11 @@ pub fn pop(title: &str, detail: &str) {
 /// 机器人状态：0 待机 / 1 检测中 / 2 提醒 / 3 休息
 pub fn set_state(state: i32) {
     unsafe { kme_float_set_state(state) };
+}
+
+/// 实时检测开关状态（前端权威）：驱动浮窗 eye / eye.slash 切换图标。
+pub fn set_detect_enabled(enabled: bool) {
+    unsafe { kme_float_set_detect_enabled(enabled as i32) };
 }
 
 /// 今日眨眼数（收起态右侧 + 展开态数据格）

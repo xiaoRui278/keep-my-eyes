@@ -75,7 +75,9 @@ export function Overlay({
       const durationSec = Math.max(1, Math.round((Date.now() - t0.current) / 1000));
       const outcome: RestOutcome = { completed, durationSec };
 
-      // 完成/跳过都落库——这是"今日休息几次"最核心的习惯数据。
+      // 完成/跳过都落库：skipped 供统计页完成率分析与趋势校准。
+      // 注意「今日休息」的展示口径只统计 completed（跳过不计入次数），
+      // 数据层保留双状态是刻意的，不要在这里过滤。
       // 非权威窗口（双屏的 overlay-1+）只做展示，绝不落库，防止一次休息存两条。
       if (authoritative) {
         void saveRestSession({

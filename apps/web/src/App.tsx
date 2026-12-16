@@ -285,7 +285,10 @@ function MainApp() {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
     void getAllRestSessions().then((rests) =>
-      shellSetFloatingRestCount(rests.filter((r) => r.timestamp >= start.getTime()).length)
+      // 浮窗今日休息数与主界面同口径：只算完成，跳过不计
+      shellSetFloatingRestCount(
+        rests.filter((r) => r.timestamp >= start.getTime() && r.outcome === "completed").length
+      )
     );
   }, [desktop, settings.floatingEnabled, liveBlinkCount, dataVersion]);
 

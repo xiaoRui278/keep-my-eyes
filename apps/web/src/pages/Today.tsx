@@ -57,8 +57,11 @@ export function Today({
       setTodayTrainings(
         trainings.filter((r) => r.timestamp >= since && r.outcome === "completed").length
       );
-      // 每次远眺结束（完成/跳过）都算一次休息——100% 可靠，不依赖摄像头
-      setTodayRests(rests.filter((r) => r.timestamp >= since).length);
+      // 今日休息只统计真正完成的远眺（20s 自然结束），跳过的不参与计数；
+      // skipped 会话仍落库，供统计页完成率分析
+      setTodayRests(
+        rests.filter((r) => r.timestamp >= since && r.outcome === "completed").length
+      );
     });
     loadBlinks();
   }, [dataVersion, loadBlinks]);

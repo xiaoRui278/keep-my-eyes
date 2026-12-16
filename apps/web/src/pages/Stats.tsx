@@ -103,19 +103,22 @@ export function Stats({ dataVersion = 0 }: { dataVersion?: number }) {
     return dndRecords.filter((r) => r.timestamp >= start.getTime()).length;
   }, [dndRecords]);
 
-  /** 休息会话：每次遮罩结束都落库，是最可靠的核心习惯数据 */
+  /** 休息会话：每次遮罩结束都落库（含跳过，供完成率分析）；
+   *  「今日休息」口径只统计真正完成的远眺，跳过不计入次数 */
   const restStats = useMemo(() => {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
     const since = start.getTime();
     const todays = restSessions.filter((r) => r.timestamp >= since);
+    const completions = todays.filter((r) => r.outcome === "completed");
     return {
       total: todays.length,
-      completed: todays.filter((r) => r.outcome === "completed").length,
+      completed: completions.length,
       skipped: todays.filter((r) => r.outcome === "skipped").length,
+      // 平均时长只按完成会话算：跳过通常 1s 左右，混入会严重拉低
       avgSec:
-        todays.length > 0
-          ? Math.round(todays.reduce((a, r) => a + (r.durationSec || 0), 0) / todays.length)
+        completions.length > 0
+          ? Math.round(completions.reduce((a, r) => a + (r.durationSec || 0), 0) / completions.length)
           : 0,
     };
   }, [restSessions]);
@@ -130,8 +133,12 @@ export function Stats({ dataVersion = 0 }: { dataVersion?: number }) {
       next.setDate(d.getDate() + 1);
       days.push({
         day: `${d.getMonth() + 1}/${d.getDate()}`,
+        // 趋势图与「今日休息」同口径：只统计完成，跳过不计
         count: restSessions.filter(
-          (r) => r.timestamp >= d.getTime() && r.timestamp < next.getTime()
+          (r) =>
+            r.timestamp >= d.getTime() &&
+            r.timestamp < next.getTime() &&
+            r.outcome === "completed"
         ).length,
       });
     }
@@ -157,21 +164,23 @@ export function Stats({ dataVersion = 0 }: { dataVersion?: number }) {
     <div className="space-y-5">
       {/* 顶部数字卡：休息次数为主指标（落库可靠），眨眼仅在有数据时展示 */}
       <div className="grid grid-cols-3 gap-3">
-        <MetricCard icon="coffee" label="今日休息" value={restStats.total} tone="accent" />
+        <MetricCard icon="coffee" label="今日休息" value={restStats.completed} tone="accent" />
         <MetricCard icon="check" label="免打扰" value={todayDndCount} tone="ok" />
         <MetricCard icon="rotate" label="跳过训练" value={todaySkips} tone="warn" />
       </div>
 
       <Card>
-        <SectionTitle icon="coffee" aside={<Chip>完成 {restStats.completed} · 跳过 {restStats.skipped}</Chip>}>今日休息</SectionTitle>
+        <SectionTitle icon="coffee" aside={<Chip>共 {restStats.total} 次 · 跳过 {restStats.skipped}</Chip>}>今日休息</SectionTitle>
         {restStats.total === 0 ? (
           <EmptyHint icon="coffee" text="今天还没有休息记录，完成一次 20 秒远眺或点首页「立即休息」就会记在这里。" />
         ) : (
           <div className="rounded-2xl border border-line bg-panel2 p-4">
             <div className="flex items-baseline justify-between">
               <div>
-                <div className="text-3xl font-semibold tabular-nums leading-none">{restStats.total}</div>
-                <div className="mt-2 text-xs text-muted">次远眺 · 其中完成 {restStats.completed} 次</div>
+                <div className="text-3xl font-semibold tabular-nums leading-none">{restStats.completed}</div>
+                <div className="mt-2 text-xs text-muted">
+                  次完成远眺{restStats.skipped > 0 ? ` · 跳过 ${restStats.skipped} 次未计入` : ""}
+                </div>
               </div>
               <div className="text-right">
                 <div className="text-lg font-medium tabular-nums">{restStats.avgSec}<span className="ml-0.5 text-xs text-muted">秒</span></div>
@@ -327,7 +336,7 @@ export function Stats({ dataVersion = 0 }: { dataVersion?: number }) {
               }}
               labelStyle={{ color: "var(--color-muted)" }}
             />
-            <Bar dataKey="count" name="休息次数" fill="var(--color-accent)" radius={[7, 7, 0, 0]} maxBarSize={38} />
+            <Bar dataKey="count" name="完成休息次数" fill="var(--color-accent)" radius={[7, 7, 0, 0]} maxBarSize={38} />
           </BarChart>
         </ResponsiveContainer>
       </Card>

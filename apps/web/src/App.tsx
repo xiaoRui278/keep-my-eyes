@@ -314,14 +314,15 @@ function MainApp() {
     useAppStore.getState().setRestApproaching(false);
   }, []);
 
-  // 原生浮窗按钮：「立即休息」「跳过这次」走权威入口；「关闭」同步关掉设置开关
+  // 原生浮窗按钮：「立即休息」「跳过这次」已由 Rust 侧直接监听并进入
+  // HookIntake 单一入口（src-tauri setup 的 app.listen），不再经前端转发
+  // （链路更长且两条入口并存有 SkipRest 双计风险）；前端只处理需要
+  // 前端权威状态的「关闭」与「切换检测」。
   useEffect(() => {
     if (!desktop) return;
     let off: (() => void) | null = null;
     void shellOnFloatingEvent((event) => {
-      if (event === "rest-now") void shellTriggerRestNow();
-      else if (event === "skip") void skipRest();
-      else if (event === "toggle-detect") {
+      if (event === "toggle-detect") {
         // 状态徽标点击：翻转持续眨眼检测。CameraMonitor 订阅该设置自动启停摄像头，
         // monitorStatus 变化又回流到浮窗徽标文案（待机↔检测中），无需在此直接操作浮窗。
         const cur = useAppStore.getState().settings.continuousBlinkEnabled;
@@ -329,7 +330,7 @@ function MainApp() {
       } else useAppStore.getState().updateSettings({ floatingEnabled: false });
     }).then((fn) => (off = fn));
     return () => off?.();
-  }, [desktop, skipRest]);
+  }, [desktop]);
 
   // Rust 权威跳过计数 → 主窗口 UI（长按确认阈值判断用）
   useEffect(() => {

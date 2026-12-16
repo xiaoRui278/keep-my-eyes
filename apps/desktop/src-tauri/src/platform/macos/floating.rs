@@ -71,8 +71,9 @@ fn push_status(s: PanelStatus) {
 }
 
 extern "C" fn on_rest_clicked() {
-    // 复用主流程的「立即休息」：写权威状态 + 主线程派发遮罩。
-    // 通过 emit 让已注册的 rest-now 逻辑走同一入口，避免两处实现漂移。
+    // 「立即休息」：emit 事件，由 lib.rs setup 里注册的 Rust 侧监听器
+    // 直接 intake(HookEvent::TriggerRestNow)——HookIntake 单一入口，
+    // 不再经前端绕行（旧链路：emit → 前端监听 → invoke 命令）。
     if let Some(app) = APP_HANDLE.get() {
         let _ = app.emit("floating-rest-now", ());
     }
@@ -97,7 +98,9 @@ extern "C" fn on_open_main_clicked() {
 }
 
 extern "C" fn on_skip_clicked() {
-    // 跳过本轮休息：前端统一走 skip_rest_once（计数 + 重排），保持单一权威入口。
+    // 「跳过这次」：emit 事件，由 lib.rs setup 里注册的 Rust 侧监听器
+    // 直接 intake(HookEvent::SkipRest)——计数 + 重排的守卫只在
+    // panel_core::hook::apply 一处（单入口，双计不可能发生）。
     if let Some(app) = APP_HANDLE.get() {
         let _ = app.emit("floating-skip", ());
     }

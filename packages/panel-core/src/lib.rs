@@ -11,6 +11,12 @@
 //!
 //! 原生侧（FloatingPanel.m）只做渲染，不持语义；Rust 侧（floating.rs）持运行时、
 //! 调纯函数做决策，1s tick 到期回落。
+//!
+//! `hook` 模块是同一哲学在排程层的落地（HookIntake 单一入口）：所有入站事件
+//! （前端命令/托盘/浮窗按钮/1s tick/免打扰查询回流）都收敛到 `hook::apply()`
+//! 一个纯函数决策点，守卫只写一处，副作用以 Effect 列表交运行时锁外执行。
+
+pub mod hook;
 
 /// 提醒态持续时长：机器人跳起挥手 / 文案高亮 6 秒后自动回落到基态。
 pub const ALERT_DURATION_MS: u64 = 6_000;

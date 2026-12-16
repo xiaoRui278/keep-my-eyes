@@ -203,19 +203,18 @@ export async function shellOnRestApproaching(
   return un;
 }
 
-/** 订阅原生浮窗按钮事件：rest-now（立即休息）/ skip（跳过这次）/ closed（关闭浮窗）/ toggle-detect（点击状态徽标开关实时检测） */
+/** 订阅原生浮窗按钮事件（仅前端权威的两类）：
+ *  closed（关闭浮窗，同步设置开关）/ toggle-detect（点击眼睛图标开关实时检测）。
+ *  rest-now / skip 不在此监听：Rust 侧已直接进入 HookIntake 单一入口，
+ *  前端再转发会造成 SkipRest 双计（两条入口各自 +1）。 */
 export async function shellOnFloatingEvent(
-  cb: (event: "rest-now" | "skip" | "closed" | "toggle-detect") => void
+  cb: (event: "closed" | "toggle-detect") => void
 ): Promise<() => void> {
   if (!isDesktopShell()) return () => {};
   const { listen } = await import("@tauri-apps/api/event");
-  const offRest = await listen("floating-rest-now", () => cb("rest-now"));
-  const offSkip = await listen("floating-skip", () => cb("skip"));
   const offClosed = await listen("floating-closed", () => cb("closed"));
   const offToggle = await listen("floating-toggle-detect", () => cb("toggle-detect"));
   return () => {
-    offRest();
-    offSkip();
     offClosed();
     offToggle();
   };

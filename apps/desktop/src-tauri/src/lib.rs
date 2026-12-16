@@ -1,12 +1,14 @@
 use std::sync::Mutex;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 mod platform;
 
+use panel_core::hook::{self, Effect, HookEvent, ScheduleCore};
+use panel_core::PanelStatus;
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Listener, Manager, State};
 
 /// 日志落盘：GUI 进程由 LaunchServices 启动，stderr 直接丢失（2026-12-16 案例：
 /// 「到点不弹遮罩」因无任何现场日志排查了半天）。所有关键排程事件必须写文件，
@@ -26,7 +28,7 @@ fn klog(msg: &str) {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let ts = ScheduleState::now_ms();
+    let ts = ScheduleCore::now_ms();
     let secs = ts / 1000;
     let ms = ts % 1000;
     let line = format!(
@@ -44,65 +46,20 @@ fn klog(msg: &str) {
     eprintln!("[keepmyeyes] {msg}");
 }
 
-/// 排程状态（Rust 权威，前端只读同步）
-struct ScheduleState {
-    interval_min: u32,
-    next_at: Option<u64>,
-    paused_until: Option<u64>,
-    overlay_open: bool,
-    /// 遮罩弹出范围：all（每块屏）| primary（仅主屏）
-    overlay_screens: String,
-    /// 智能免打扰总开关
-    dnd_enabled: bool,
-    /// 前台应用白名单（lowercase 子串匹配）
-    whitelist: Vec<String>,
-    /// 本轮提醒是否已被免打扰推迟过（防抑制记录刷屏）
-    postponed_once: bool,
-    /// 连续跳过计数（Rust 权威，emit skip-changed 同步前端；多窗口 store 不互通）
-    skip_count: u32,
-    /// 休息预告：到点前 30s 提前提醒，给用户跳过/延后的窗口
-    pre_notice_enabled: bool,
-    /// 本轮周期是否已发过预告（每次重排后复位）
-    approach_notified: bool,
-    /// 遮罩乐观置位的时间戳：看门狗据此检测「遮罩窗口一直没就绪」的卡死
-    overlay_shown_at: Option<u64>,
-    /// 遮罩 webview 是否已确认就绪（overlay_ready 命令置位）
-    overlay_confirmed: bool,
-}
-
-impl ScheduleState {
-    fn new() -> Self {
-        Self {
-            interval_min: 20,
-            next_at: None,
-            paused_until: None,
-            overlay_open: false,
-            overlay_screens: "all".into(),
-            dnd_enabled: true,
-            // 白名单完全由用户在设置页配置（前端持久化后同步），Rust 不写死
-            whitelist: Vec::new(),
-            postponed_once: false,
-            skip_count: 0,
-            pre_notice_enabled: true,
-            approach_notified: false,
-            overlay_shown_at: None,
-            overlay_confirmed: false,
-        }
-    }
-
-    fn now_ms() -> u64 {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_millis() as u64
-    }
-
-    fn schedule_from_now(&mut self) {
-        self.next_at = Some(Self::now_ms() + self.interval_min as u64 * 60_000);
-        self.postponed_once = false;
-        self.approach_notified = false;
-    }
-}
+// ---- HookIntake：单一事件入口（CodeIsland 借鉴，panel-core::hook 纯函数驱动）----
+//
+// 此前 ScheduleState 的变更散落在 13 个 tauri command + 托盘菜单 + tick 看门狗，
+// 每处自带一套锁内改状态的 ad-hoc 逻辑（托盘暂停甚至完整复制了一份
+// pause/resume 实现）——「跳过双计」「休息双计」的共同根因就是多入口各写各的
+// 守卫。现在：
+//
+//   外部世界（命令/托盘/浮窗按钮/tick/平台查询结果）
+//     └→ HookEvent（唯一语言）
+//         └→ intake()：锁内调 panel_core::hook::apply() 拿 Effect 列表
+//             └→ 锁外执行 Effect（emit / 建窗 / FFI / 日志）
+//                 └→ 平台查询结果再以 DndResolved 事件回到 intake()（回路）
+//
+// 决策与守卫只存在于 apply() 一处，且为纯函数、28 项单测覆盖。
 
 #[derive(Serialize, Clone)]
 struct SchedulePayload {
@@ -111,78 +68,104 @@ struct SchedulePayload {
     paused_until: Option<u64>,
 }
 
-fn emit_schedule(app: &AppHandle, state: &ScheduleState) {
-    let _ = app.emit(
-        "schedule-changed",
-        SchedulePayload {
-            interval_min: state.interval_min,
-            next_at: state.next_at,
-            paused_until: state.paused_until,
-        },
-    );
+/// 单一入口：锁内决策（纯函数），锁外执行副作用。
+/// 锁纪律沿用旧 tick_due_phase 的教训（2026-12-15 案例：tick 持锁调平台查询
+/// 被卡死 → 状态锁永久占用）：apply() 只碰纯数据，绝不持锁等平台。
+fn intake(app: &AppHandle, event: HookEvent) {
+    let now = ScheduleCore::now_ms();
+    let state: State<Mutex<ScheduleCore>> = app.state();
+    let mut effects;
+    // 锁内快照 Effect 执行所需的负载（锁外 emit / 查询用）
+    let mut sched: Option<(u32, Option<u64>, Option<u64>)> = None;
+    let mut dnd_snap: Option<(bool, Vec<String>)> = None;
+    {
+        let mut core = state.lock().unwrap();
+        effects = hook::apply(&mut core, event, now);
+        if effects.iter().any(|e| matches!(e, Effect::EmitSchedule)) {
+            sched = Some((core.interval_min, core.next_at, core.paused_until));
+        }
+        if effects.iter().any(|e| matches!(e, Effect::QueryDnd)) {
+            dnd_snap = Some((core.dnd_enabled, core.whitelist.clone()));
+        }
+    }
+    for effect in effects.drain(..) {
+        exec_effect(app, effect, &sched, &dnd_snap);
+    }
 }
 
-/// 到点处理。query_dnd 涉及 CoreAudio / CGWindowList 等平台调用，偶发长时间阻塞
-/// （2026-12-15 案例：tick 持锁调用 query_dnd 被卡死 → 状态锁永久占用，
-/// 遮罩永不触发、前端 get_schedule/schedule-changed 全部挂起）。
-/// 因此必须：锁内只做快照 → 释放锁再做平台查询（2s 超时兜底）→ 重新加锁执行。
-fn tick_due_phase(handle: &AppHandle) {
-    let state: State<Mutex<ScheduleState>> = handle.state();
-    let mut s = state.lock().unwrap();
-    if s.overlay_open || s.paused_until.is_some() {
-        // 看门狗：遮罩乐观置位后 webview 若始终未就绪（白屏/加载失败/JS 崩），
-        // 没人调 overlay_done，overlay_open 永远为 true → 「再也不弹遮罩」。
-        // 超时未确认即回滚重排，1 分钟后重试（2026-12-16 卡死案例的根治）。
-        if s.overlay_open {
-            if let Some(shown_at) = s.overlay_shown_at {
-                let now = ScheduleState::now_ms();
-                let elapsed = now.saturating_sub(shown_at);
-                // 看门狗 A：webview 未就绪（白屏/加载失败/JS 崩）→ 10s 回滚
-                // 看门狗 B：已就绪但 3 分钟未结束（遮罩最长 20s + 长按余量，
-                //   webview 冻结等异常）→ 强制回滚，绝不无限期遮屏
-                let stuck = if !s.overlay_confirmed {
-                    elapsed > 10_000
-                } else {
-                    elapsed > 180_000
-                };
-                if stuck {
-                    klog(&format!(
-                        "WATCHDOG: overlay stuck {}ms (confirmed={}), rolling back",
-                        elapsed, s.overlay_confirmed
-                    ));
-                    s.overlay_open = false;
-                    s.overlay_shown_at = None;
-                    s.overlay_confirmed = false;
-                    s.next_at = Some(now + 60_000);
-                    emit_schedule(handle, &s);
-                }
-            } else {
-                // overlay_open=true 却没有 shown_at（旧代码路径遗留/异常），直接复位防卡死
-                klog("WATCHDOG: overlay_open without shown_at, resetting");
-                s.overlay_open = false;
-                s.next_at = Some(ScheduleState::now_ms() + 60_000);
-                emit_schedule(handle, &s);
+fn exec_effect(
+    app: &AppHandle,
+    effect: Effect,
+    sched: &Option<(u32, Option<u64>, Option<u64>)>,
+    dnd_snap: &Option<(bool, Vec<String>)>,
+) {
+    match effect {
+        Effect::EmitSchedule => {
+            if let Some((interval_min, next_at, paused_until)) = sched {
+                let _ = app.emit(
+                    "schedule-changed",
+                    SchedulePayload {
+                        interval_min: *interval_min,
+                        next_at: *next_at,
+                        paused_until: *paused_until,
+                    },
+                );
             }
         }
-        return;
-    }
-    let due = match s.next_at {
-        Some(t) => ScheduleState::now_ms() >= t,
-        None => {
-            s.schedule_from_now();
-            emit_schedule(handle, &s);
-            return;
+        Effect::EmitSkipChanged(n) => {
+            let _ = app.emit("skip-changed", n);
         }
-    };
-    if !due {
-        return;
+        Effect::EmitRestApproaching { next_at } => {
+            let _ = app.emit(
+                "rest-approaching",
+                serde_json::json!({ "next_at": next_at }),
+            );
+        }
+        Effect::EmitDndSuppressed { reason, app: fg_app } => {
+            klog(&format!("dnd suppressed this round: reason={reason} app={fg_app}"));
+            let _ = app.emit(
+                "dnd-suppressed",
+                serde_json::json!({
+                    "timestamp": ScheduleCore::now_ms(),
+                    "reason": reason,
+                    "app": fg_app,
+                }),
+            );
+        }
+        Effect::EmitOverlayClosed => {
+            let _ = app.emit("overlay-closed", ());
+        }
+        Effect::EmitOverlayReady => {
+            let _ = app.emit("overlay-ready", ());
+        }
+        Effect::ShowOverlay => dispatch_show_overlay(app),
+        Effect::HideOverlay => dispatch_hide_overlay(app),
+        Effect::QueryDnd => query_dnd_and_resolve(app, dnd_snap.clone()),
+        Effect::PanelSetState(s) => {
+            #[cfg(target_os = "macos")]
+            platform::floating::set_state(s.as_i32());
+            #[cfg(not(target_os = "macos"))]
+            drop(s);
+        }
+        Effect::PanelPopRestApproach => {
+            #[cfg(target_os = "macos")]
+            platform::floating::pop_with_state(
+                "快到休息时间了",
+                "稍后开始 20 秒远眺；正在忙可以跳过这次",
+                PanelStatus::RestApproaching.as_i32(),
+            );
+        }
+        Effect::Log(msg) => klog(&msg),
     }
-    let dnd_enabled = s.dnd_enabled;
-    let whitelist = s.whitelist.clone();
-    drop(s); // 关键：平台查询绝不持锁
+}
 
-    // 平台查询 + 超时兜底：超时按「不抑制」处理——宁可多提醒一次，不可整个调度冻结
-    let mut reason: Option<&'static str> = None;
+/// 免打扰平台查询（CoreAudio / CGWindowList 等平台调用，偶发长时间阻塞）。
+/// 线程 + 2s 超时兜底：超时按「不抑制」处理——宁可多提醒一次，不可整个调度冻结。
+/// 结果以 HookEvent::DndResolved 再次进入 intake()，与 CodeIsland 的
+/// hook→intake 回路同构。
+fn query_dnd_and_resolve(app: &AppHandle, snap: Option<(bool, Vec<String>)>) {
+    let Some((dnd_enabled, whitelist)) = snap else { return };
+    let mut suppress = None;
     let mut fg_app = String::new();
     if dnd_enabled {
         let (tx, rx) = std::sync::mpsc::channel();
@@ -191,65 +174,18 @@ fn tick_due_phase(handle: &AppHandle) {
         });
         if let Ok(info) = rx.recv_timeout(Duration::from_secs(2)) {
             fg_app = info.foreground_app;
-            reason = if info.fullscreen {
-                Some("fullscreen")
-            } else if info.mic_in_use {
-                Some("mic")
-            } else if info.idle_seconds > 300 {
-                Some("idle")
-            } else if !fg_app.is_empty()
-                && whitelist.iter().any(|w| fg_app.contains(w.as_str()))
-            {
-                Some("whitelist")
-            } else {
-                None
-            };
-        } else {
-            eprintln!("[keepmyeyes] query_dnd timed out (2s), treating as no-suppression");
-        }
-    }
-
-    // 重新加锁：等待期间状态可能被命令修改（跳过/延后/手动触发），重新校验
-    let mut s = state.lock().unwrap();
-    if s.overlay_open || s.paused_until.is_some() {
-        return;
-    }
-    let still_due = matches!(s.next_at, Some(t) if ScheduleState::now_ms() >= t);
-    if !still_due {
-        return;
-    }
-    if let Some(reason) = reason {
-        if !s.postponed_once {
-            s.postponed_once = true;
-            klog(&format!(
-                "dnd suppressed this round: reason={reason} app={fg_app}"
-            ));
-            let _ = handle.emit(
-                "dnd-suppressed",
-                serde_json::json!({
-                    "timestamp": ScheduleState::now_ms(),
-                    "reason": reason,
-                    "app": fg_app,
-                }),
+            suppress = hook::classify_suppression(
+                info.fullscreen,
+                info.mic_in_use,
+                info.idle_seconds,
+                &fg_app,
+                &whitelist,
             );
+        } else {
+            klog("query_dnd timed out (2s), treating as no-suppression");
         }
-        s.next_at = Some(ScheduleState::now_ms() + 60_000);
-        // 关键：顺延后必须同步前端，否则倒计时冻结在旧时间点（卡「即将休息」）
-        emit_schedule(handle, &s);
-        return;
     }
-    klog("timer due, showing overlay");
-    s.postponed_once = false;
-    // 乐观置位防重入：建窗期间每秒 tick 不得再次派发
-    s.overlay_open = true;
-    s.overlay_shown_at = Some(ScheduleState::now_ms());
-    s.overlay_confirmed = false;
-    s.next_at = None;
-    // 浮窗机器人同步进「休息中」：桌面模式主窗口 overlayOpen 恒为 false，
-    // 前端的状态同步 effect 无法感知遮罩开关，状态展示由 Rust 权威驱动
-    #[cfg(target_os = "macos")]
-    platform::floating::set_state(3);
-    dispatch_show_overlay(handle);
+    intake(app, HookEvent::DndResolved { app: fg_app, suppress });
 }
 
 /// 为每个目标显示器确保存在 overlay 窗口（预建常驻隐藏，保证即时弹出）；
@@ -299,21 +235,14 @@ fn sync_overlay_windows(
 }
 
 /// 主线程派发 show_overlay（fire-and-forget，不阻塞调用线程）。
-/// 窗口创建/显示一律主线程执行；调用方乐观置位，结果由闭包内日志反映。
+/// 窗口创建/显示一律主线程执行；乐观置位已由 HookEvent::TriggerRestNow /
+/// DndResolved 流程完成，失败以 ShowOverlayFailed 事件回流 intake 回滚。
 fn dispatch_show_overlay(handle: &AppHandle) {
     let h = handle.clone();
     let _ = handle.run_on_main_thread(move || {
         if let Err(e) = show_overlay(&h) {
             klog(&format!("show_overlay FAILED: {e}"));
-            // 关键：弹出失败必须回滚乐观置位并重排，否则 overlay_open 永远为
-            // true，tick 认为遮罩开着——「再也不弹遮罩」的卡死根因。
-            let state: State<Mutex<ScheduleState>> = h.state();
-            let mut s = state.lock().unwrap();
-            s.overlay_open = false;
-            s.overlay_shown_at = None;
-            s.overlay_confirmed = false;
-            s.next_at = Some(ScheduleState::now_ms() + 60_000);
-            emit_schedule(&h, &s);
+            intake(&h, HookEvent::ShowOverlayFailed);
         }
     });
 }
@@ -329,14 +258,14 @@ fn dispatch_hide_overlay(handle: &AppHandle) {
 }
 
 fn show_overlay(app: &AppHandle) -> Result<(), String> {
-    let mode = {
-        let s = app.state::<Mutex<ScheduleState>>();
-        let guard = s.lock().unwrap();
-        let mode = guard.overlay_screens.clone();
+    let primary_only = {
+        let core = app.state::<Mutex<ScheduleCore>>();
+        let guard = core.lock().unwrap();
+        let v = guard.overlay_primary_only;
         drop(guard);
-        mode
+        v
     };
-    let targets: Vec<tauri::Monitor> = if mode == "primary" {
+    let targets: Vec<tauri::Monitor> = if primary_only {
         vec![app
             .primary_monitor()
             .map_err(|e| e.to_string())?
@@ -370,7 +299,7 @@ fn show_overlay(app: &AppHandle) -> Result<(), String> {
     // 重置 UI 与倒计时起点（双屏对齐），否则第二轮遮罩是白屏/已过期状态。
     let _ = app.emit(
         "overlay-shown",
-        serde_json::json!({ "start_at": ScheduleState::now_ms() }),
+        serde_json::json!({ "start_at": ScheduleCore::now_ms() }),
     );
     eprintln!("[keepmyeyes] overlay shown on {} screen(s)", wins.len());
     klog(&format!(
@@ -486,183 +415,73 @@ fn set_floating_rest_count(count: i32) -> Result<(), String> {
     Ok(())
 }
 
-/// 托盘倒计时文案（独立纯函数，避免状态借用混淆）
-fn tray_text(state: &ScheduleState) -> String {
-    if state.overlay_open {
-        return "休息中…".into();
-    }
-    if let Some(p) = state.paused_until {
-        if ScheduleState::now_ms() < p {
-            return "提醒已暂停".into();
-        }
-    }
-    match state.next_at {
-        Some(t) => {
-            let mins = t.saturating_sub(ScheduleState::now_ms()) / 60_000;
-            if mins == 0 {
-                "即将提醒".into()
-            } else {
-                format!("下次提醒 {mins} 分钟后")
-            }
-        }
-        None => "提醒已暂停".into(),
-    }
-}
-
-/// 托盘可变文案项句柄（MenuItem 可 Clone，setup 时存入，事件/节拍里直接更新）
-struct TrayHandles {
-    countdown: MenuItem<tauri::Wry>,
-    pause: MenuItem<tauri::Wry>,
-}
+// ---- 排程命令：全部是 HookEvent 的薄翻译，决策在 panel_core::hook::apply ----
 
 #[tauri::command]
-fn set_reminder_interval(
-    app: AppHandle,
-    state: State<'_, Mutex<ScheduleState>>,
-    minutes: u32,
-) -> Result<(), String> {
-    let mut s = state.lock().unwrap();
-    s.interval_min = minutes.max(1);
-    if !s.overlay_open {
-        s.schedule_from_now();
-    }
-    emit_schedule(&app, &s);
+fn set_reminder_interval(app: AppHandle, minutes: u32) -> Result<(), String> {
+    intake(&app, HookEvent::IntervalChanged(minutes));
     Ok(())
 }
 
 #[tauri::command]
-fn overlay_done(
-    app: AppHandle,
-    state: State<'_, Mutex<ScheduleState>>,
-    completed: bool,
-) -> Result<(), String> {
+fn overlay_done(app: AppHandle, completed: bool) -> Result<(), String> {
     eprintln!("[keepmyeyes] overlay_done invoked, completed={}", completed);
     klog(&format!("overlay done, completed={completed}"));
-    let mut s = state.lock().unwrap();
-    // 幂等守卫：双屏各有一个遮罩窗口，都会调 overlay_done（2026-12-16 案例：
-    // 一次休息 skip_count +2、重排两次）。第一轮处理完后后续调用直接忽略。
-    if !s.overlay_open {
-        return Ok(());
-    }
-    // hide 必须主线程执行（命令线程直接碰窗口会死锁——倒计时卡死/跳过无响应的根因）
-    // 先广播 overlay-closed 再藏窗：非权威窗口（overlay-1+）没有自己的结束路径，
-    // 收到此事件即淡出 UI——否则原生 hide 被退全屏动画吞掉时它会留在原地继续倒计时。
-    let _ = app.emit("overlay-closed", ());
-    dispatch_hide_overlay(&app);
-    s.overlay_open = false;
-    s.overlay_shown_at = None;
-    s.overlay_confirmed = false;
-    // 浮窗机器人离开「休息中」：由 Rust 权威复位到「检测中」。
-    // 若实际未开检测，前端下一次状态同步会修正为「待机」。
-    #[cfg(target_os = "macos")]
-    platform::floating::set_state(1);
-    // 连续跳过计数：完成休息清零，跳过 +1；emit 给主窗口和遮罩窗口做长按阈值判断。
-    // 修复：此前无论完成/跳过都恒清零，桌面模式"连续跳过≥3需长按"永远不触发。
-    s.skip_count = if completed { 0 } else { s.skip_count.saturating_add(1) };
-    let skip_count = s.skip_count;
-    s.schedule_from_now();
-    emit_schedule(&app, &s);
-    drop(s);
-    let _ = app.emit("skip-changed", skip_count);
+    intake(&app, HookEvent::OverlayDone { completed });
     Ok(())
 }
 
 /// 遮罩窗口挂载时拉取当前连续跳过计数（独立窗口 store 不共享，不能只靠事件）
 #[tauri::command]
-fn get_skip_count(state: State<'_, Mutex<ScheduleState>>) -> Result<u32, String> {
+fn get_skip_count(state: State<'_, Mutex<ScheduleCore>>) -> Result<u32, String> {
     Ok(state.lock().unwrap().skip_count)
 }
 
 /// 遮罩 webview 就绪握手：OverlayWindow 挂载后调用。
 /// 看门狗据此区分「正常休息中」和「webview 白屏卡死」——后者超时自动回滚重排。
 #[tauri::command]
-fn overlay_ready(app: AppHandle, state: State<'_, Mutex<ScheduleState>>) -> Result<(), String> {
-    let mut s = state.lock().unwrap();
-    if s.overlay_open && !s.overlay_confirmed {
-        s.overlay_confirmed = true;
-        klog("overlay webview ready (handshake confirmed)");
-        let _ = app.emit("overlay-ready", ());
-    }
+fn overlay_ready(app: AppHandle) -> Result<(), String> {
+    intake(&app, HookEvent::OverlayReady);
     Ok(())
 }
 
 /// 跳过本轮休息（预告期/浮窗/首页入口）：计一次连续跳过并立刻重排。
 #[tauri::command]
-fn skip_rest_once(
-    app: AppHandle,
-    state: State<'_, Mutex<ScheduleState>>,
-) -> Result<(), String> {
-    let mut s = state.lock().unwrap();
-    if s.overlay_open {
-        return Ok(()); // 遮罩已弹出，跳过走遮罩内流程
-    }
-    s.skip_count = s.skip_count.saturating_add(1);
-    let skip_count = s.skip_count;
-    s.schedule_from_now(); // 复位 approach_notified + 重排
-    emit_schedule(&app, &s);
-    drop(s);
-    let _ = app.emit("skip-changed", skip_count);
+fn skip_rest_once(app: AppHandle) -> Result<(), String> {
+    intake(&app, HookEvent::SkipRest);
     Ok(())
 }
 
 /// 延后本轮休息 N 分钟（预告期入口）：不计跳过，到新时间前仍会预告。
 #[tauri::command]
-fn postpone_rest(
-    app: AppHandle,
-    state: State<'_, Mutex<ScheduleState>>,
-    minutes: u32,
-) -> Result<(), String> {
-    let mut s = state.lock().unwrap();
-    let delta = minutes.max(1).min(60) as u64 * 60_000;
-    s.next_at = Some(s.next_at.unwrap_or_else(ScheduleState::now_ms) + delta);
-    s.approach_notified = false; // 新时间点前重新预告
-    emit_schedule(&app, &s);
+fn postpone_rest(app: AppHandle, minutes: u32) -> Result<(), String> {
+    intake(&app, HookEvent::PostponeRest(minutes));
     Ok(())
 }
 
 /// 同步「休息预告」开关（前端设置页）。
 #[tauri::command]
-fn set_pre_notice(
-    state: State<'_, Mutex<ScheduleState>>,
-    enabled: bool,
-) -> Result<(), String> {
-    state.lock().unwrap().pre_notice_enabled = enabled;
+fn set_pre_notice(app: AppHandle, enabled: bool) -> Result<(), String> {
+    intake(&app, HookEvent::SetPreNotice(enabled));
     Ok(())
 }
 
 #[tauri::command]
-fn pause_reminders(
-    app: AppHandle,
-    state: State<'_, Mutex<ScheduleState>>,
-    minutes: u32,
-) -> Result<(), String> {
-    let mut s = state.lock().unwrap();
-    s.paused_until = Some(ScheduleState::now_ms() + minutes as u64 * 60_000);
-    s.next_at = None;
-    emit_schedule(&app, &s);
+fn pause_reminders(app: AppHandle, minutes: u32) -> Result<(), String> {
+    intake(&app, HookEvent::Pause(minutes));
     Ok(())
 }
 
 #[tauri::command]
-fn resume_reminders(
-    app: AppHandle,
-    state: State<'_, Mutex<ScheduleState>>,
-) -> Result<(), String> {
-    let mut s = state.lock().unwrap();
-    s.paused_until = None;
-    s.schedule_from_now();
-    emit_schedule(&app, &s);
+fn resume_reminders(app: AppHandle) -> Result<(), String> {
+    intake(&app, HookEvent::Resume);
     Ok(())
 }
 
 /// 遮罩弹出范围（all | primary）
 #[tauri::command]
-fn set_overlay_screens(
-    state: State<'_, Mutex<ScheduleState>>,
-    mode: String,
-) -> Result<(), String> {
-    let mut s = state.lock().unwrap();
-    s.overlay_screens = if mode == "primary" { "primary".into() } else { "all".into() };
+fn set_overlay_screens(app: AppHandle, mode: String) -> Result<(), String> {
+    intake(&app, HookEvent::SetOverlayScreens { primary_only: mode == "primary" });
     Ok(())
 }
 
@@ -672,84 +491,56 @@ fn list_running_apps() -> Vec<String> {
     platform::list_running_apps()
 }
 
-/// 查询当前是否处于免打扰状态（供眨眼不足提醒等系统通知遵守同一规则）
+/// 查询当前是否处于免打扰状态（供眨眼不足提醒等系统通知遵守同一规则）。
+/// 只读查询，不走 intake（不改变状态）。
 #[tauri::command]
-fn is_dnd_active(state: State<'_, Mutex<ScheduleState>>) -> Result<bool, String> {
-    let s = state.lock().map_err(|e| e.to_string())?;
-    if !s.dnd_enabled {
+fn is_dnd_active(state: State<'_, Mutex<ScheduleCore>>) -> Result<bool, String> {
+    let core = state.lock().map_err(|e| e.to_string())?;
+    if !core.dnd_enabled {
         return Ok(false);
     }
     let info = platform::query_dnd();
-    Ok(info.fullscreen
-        || info.mic_in_use
-        || info.idle_seconds > 300
-        || (!info.foreground_app.is_empty()
-            && s.whitelist
-                .iter()
-                .any(|w| info.foreground_app.contains(w.as_str()))))
+    Ok(hook::classify_suppression(
+        info.fullscreen,
+        info.mic_in_use,
+        info.idle_seconds,
+        &info.foreground_app,
+        &core.whitelist,
+    )
+    .is_some())
 }
 
 /// 智能免打扰开关 + 前台应用白名单
 #[tauri::command]
 fn set_dnd_config(
-    state: State<'_, Mutex<ScheduleState>>,
+    app: AppHandle,
     enabled: bool,
     whitelist: Vec<String>,
 ) -> Result<(), String> {
-    let mut s = state.lock().unwrap();
-    s.dnd_enabled = enabled;
-    s.whitelist = whitelist.into_iter().map(|w| w.to_lowercase()).collect();
+    intake(&app, HookEvent::SetDndConfig { enabled, whitelist });
     Ok(())
 }
 
 /// 设置页「休息提醒」总开关（桌面模式同步到 Rust 权威状态）
 #[tauri::command]
-fn set_reminders_enabled(
-    app: AppHandle,
-    state: State<'_, Mutex<ScheduleState>>,
-    enabled: bool,
-) -> Result<(), String> {
-    let mut s = state.lock().unwrap();
-    if enabled {
-        s.paused_until = None;
-        s.schedule_from_now();
-    } else {
-        s.paused_until = Some(u64::MAX);
-        s.next_at = None;
-    }
-    emit_schedule(&app, &s);
+fn set_reminders_enabled(app: AppHandle, enabled: bool) -> Result<(), String> {
+    intake(&app, HookEvent::SetRemindersEnabled(enabled));
     Ok(())
 }
 
 #[tauri::command]
-fn trigger_rest_now(
-    app: AppHandle,
-    state: State<'_, Mutex<ScheduleState>>,
-) -> Result<(), String> {
-    let mut s = state.lock().unwrap();
-    if s.overlay_open {
-        return Ok(());
-    }
-    s.overlay_open = true;
-    s.overlay_shown_at = Some(ScheduleState::now_ms());
-    s.overlay_confirmed = false;
-    s.next_at = None;
-    drop(s);
-    klog("rest now triggered, showing overlay");
-    #[cfg(target_os = "macos")]
-    platform::floating::set_state(3);
-    // 命令可能在主线程（托盘）或异步线程（前端 invoke）——统一主线程派发，不等待
-    dispatch_show_overlay(&app);
+fn trigger_rest_now(app: AppHandle) -> Result<(), String> {
+    intake(&app, HookEvent::TriggerRestNow);
     Ok(())
 }
 
 #[tauri::command]
-fn get_schedule_state(state: State<'_, Mutex<ScheduleState>>) -> SchedulePayload {
-    let s = state.lock().unwrap();
+fn get_schedule_state(state: State<'_, Mutex<ScheduleCore>>) -> SchedulePayload {
+    let core = state.lock().unwrap();
     SchedulePayload {
-        interval_min: s.interval_min,
-        next_at: s.next_at,
-        paused_until: s.paused_until,
+        interval_min: core.interval_min,
+        next_at: core.next_at,
+        paused_until: core.paused_until,
     }
 }
 
@@ -781,7 +572,7 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .manage(Mutex::new(ScheduleState::new()))
+        .manage(Mutex::new(ScheduleCore::default()))
         .invoke_handler(tauri::generate_handler![
             set_reminder_interval,
             overlay_done,
@@ -813,6 +604,21 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             platform::floating::init(app.handle().clone());
 
+            // 浮窗「立即休息」「跳过」按钮：Rust 侧直接进 HookIntake 单一入口。
+            // 此前经前端绕行（Rust emit → 前端监听 → invoke 命令），
+            // 链路长且两条入口并存有双计风险；现在原生回调一步到位。
+            #[cfg(target_os = "macos")]
+            {
+                let h = app.handle().clone();
+                app.listen("floating-rest-now", move |_e| {
+                    intake(&h, HookEvent::TriggerRestNow);
+                });
+                let h = app.handle().clone();
+                app.listen("floating-skip", move |_e| {
+                    intake(&h, HookEvent::SkipRest);
+                });
+            }
+
             // 托盘：倒计时（只读项）+ 立即休息 + 暂停/恢复 + 退出
             let countdown = MenuItem::with_id(app, "countdown", "下次提醒中", false, None::<&str>)?;
             let rest_now = MenuItem::with_id(app, "rest-now", "立即休息", true, None::<&str>)?;
@@ -829,27 +635,17 @@ pub fn run() {
                 .menu(&menu)
                 .show_menu_on_left_click(true)
                 .on_menu_event(|app, event| match event.id().as_ref() {
-                    "rest-now" => {
-                        let state: State<Mutex<ScheduleState>> = app.state();
-                        let _ = trigger_rest_now(app.clone(), state);
-                    }
+                    "rest-now" => intake(app, HookEvent::TriggerRestNow),
                     "pause" => {
-                        let state: State<Mutex<ScheduleState>> = app.state();
-                        let now_paused;
-                        {
-                            let mut s = state.lock().unwrap();
-                            if s.paused_until.is_some() {
-                                s.paused_until = None;
-                                s.schedule_from_now();
-                                now_paused = false;
-                            } else {
-                                s.paused_until = Some(ScheduleState::now_ms() + 3_600_000);
-                                s.next_at = None;
-                                now_paused = true;
-                            }
-                            emit_schedule(app, &s);
-                        }
-                        let text = if now_paused { "恢复提醒" } else { "暂停 1 小时" };
+                        // 托盘是切换语义：当前暂停中 → 恢复；否则暂停 1 小时。
+                        // 决策（暂停与否）仍走 HookIntake，不再自带一份实现。
+                        let state: State<Mutex<ScheduleCore>> = app.state();
+                        let paused_now = state.lock().unwrap().paused_until.is_some();
+                        intake(
+                            app,
+                            if paused_now { HookEvent::Resume } else { HookEvent::Pause(60) },
+                        );
+                        let text = if paused_now { "暂停 1 小时" } else { "恢复提醒" };
                         let handles = app.state::<TrayHandles>();
                         let _ = handles.pause.set_text(text);
                     }
@@ -860,7 +656,8 @@ pub fn run() {
                 })
                 .build(app)?;
 
-            // 1s 节拍：到点弹遮罩 + 托盘文案分钟级刷新 + 暂停到期自动恢复
+            // 1s 节拍：浮窗提醒回落 + HookIntake Tick（暂停到期/看门狗/预告/到点）
+            //          + 托盘文案分钟级刷新
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 let mut last_tray_text = String::new();
@@ -870,56 +667,23 @@ pub fn run() {
                     // 浮窗提醒态到期回落（panel-core 纯函数语义，独立于排程锁）
                     #[cfg(target_os = "macos")]
                     platform::floating::alert_tick();
-                    let state: State<Mutex<ScheduleState>> = handle.state();
-                    let mut s = state.lock().unwrap();
                     tick_count += 1;
 
-                    // 诊断日志：每 5 秒打印一次调度状态（排程不弹遮罩时用于定位）
-                    if tick_count % 5 == 0 {
-                        eprintln!(
-                            "[kme:tick] next_at={:?} paused={:?} overlay_open={} interval={}min pre_notice={}",
-                            s.next_at, s.paused_until, s.overlay_open, s.interval_min, s.pre_notice_enabled
-                        );
-                    }
-
-                    if let Some(p) = s.paused_until {
-                        if ScheduleState::now_ms() >= p {
-                            s.paused_until = None;
-                            s.schedule_from_now();
-                            emit_schedule(&handle, &s);
+                    // 托盘文案：锁内快照（含每 5s 的调度诊断日志）
+                    let text = {
+                        let state: State<Mutex<ScheduleCore>> = handle.state();
+                        let core = state.lock().unwrap();
+                        if tick_count % 5 == 0 {
+                            eprintln!(
+                                "[kme:tick] next_at={:?} paused={:?} overlay_open={} interval={}min pre_notice={}",
+                                core.next_at, core.paused_until, core.overlay_open, core.interval_min, core.pre_notice_enabled
+                            );
                         }
-                    }
+                        hook::tray_text(&core, ScheduleCore::now_ms())
+                    };
 
-                    // 休息预告：到点前 30s 提醒一次（emit + 浮窗 pop），
-                    // 给用户跳过/延后的窗口；到点仍按原计划弹遮罩（护眼底线）。
-                    if s.pre_notice_enabled && !s.overlay_open && s.paused_until.is_none() {
-                        if let Some(t) = s.next_at {
-                            let now = ScheduleState::now_ms();
-                            if !s.approach_notified && t > now && t - now <= 30_000 {
-                                s.approach_notified = true;
-                                klog(&format!("rest approaching, due in {}ms", t - now));
-                                let _ = handle.emit(
-                                    "rest-approaching",
-                                    serde_json::json!({ "next_at": t }),
-                                );
-                                #[cfg(target_os = "macos")]
-                                platform::floating::pop_with_state(
-                                    "快到休息时间了",
-                                    "稍后开始 20 秒远眺；正在忙可以跳过这次",
-                                    4, // 休息预告：该休息了（不是该眨眼了）
-                                );
-                            }
-                        }
-                    }
-
-                    // 托盘文案先在锁内算好，释放锁后再做到点处理
-                    // （tick_due_phase 内部要重新拿锁——std Mutex 不可重入，
-                    //   持锁调用它会自我死锁，2026-12-15 案例已验证）
-                    let text = tray_text(&s);
-                    drop(s);
-
-                    // 到点处理（内部自管理锁：平台查询不持锁，防死锁）
-                    tick_due_phase(&handle);
+                    // 一切排程决策走 HookIntake 单一入口
+                    intake(&handle, HookEvent::Tick);
 
                     if text != last_tray_text {
                         let handles = handle.state::<TrayHandles>();
@@ -933,4 +697,10 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+/// 托盘可变文案项句柄（MenuItem 可 Clone，setup 时存入，事件/节拍里直接更新）
+struct TrayHandles {
+    countdown: MenuItem<tauri::Wry>,
+    pause: MenuItem<tauri::Wry>,
 }

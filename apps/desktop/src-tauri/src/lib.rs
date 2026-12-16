@@ -24,6 +24,10 @@ struct ScheduleState {
     postponed_once: bool,
     /// 连续跳过计数（Rust 权威，emit skip-changed 同步前端；多窗口 store 不互通）
     skip_count: u32,
+    /// 休息预告：到点前 30s 提前提醒，给用户跳过/延后的窗口
+    pre_notice_enabled: bool,
+    /// 本轮周期是否已发过预告（每次重排后复位）
+    approach_notified: bool,
 }
 
 impl ScheduleState {
@@ -39,6 +43,8 @@ impl ScheduleState {
             whitelist: Vec::new(),
             postponed_once: false,
             skip_count: 0,
+            pre_notice_enabled: true,
+            approach_notified: false,
         }
     }
 
@@ -52,6 +58,7 @@ impl ScheduleState {
     fn schedule_from_now(&mut self) {
         self.next_at = Some(Self::now_ms() + self.interval_min as u64 * 60_000);
         self.postponed_once = false;
+        self.approach_notified = false;
     }
 }
 
@@ -71,6 +78,91 @@ fn emit_schedule(app: &AppHandle, state: &ScheduleState) {
             paused_until: state.paused_until,
         },
     );
+}
+
+/// 到点处理。query_dnd 涉及 CoreAudio / CGWindowList 等平台调用，偶发长时间阻塞
+/// （2026-12-15 案例：tick 持锁调用 query_dnd 被卡死 → 状态锁永久占用，
+/// 遮罩永不触发、前端 get_schedule/schedule-changed 全部挂起）。
+/// 因此必须：锁内只做快照 → 释放锁再做平台查询（2s 超时兜底）→ 重新加锁执行。
+fn tick_due_phase(handle: &AppHandle) {
+    let state: State<Mutex<ScheduleState>> = handle.state();
+    let mut s = state.lock().unwrap();
+    if s.overlay_open || s.paused_until.is_some() {
+        return;
+    }
+    let due = match s.next_at {
+        Some(t) => ScheduleState::now_ms() >= t,
+        None => {
+            s.schedule_from_now();
+            emit_schedule(handle, &s);
+            return;
+        }
+    };
+    if !due {
+        return;
+    }
+    let dnd_enabled = s.dnd_enabled;
+    let whitelist = s.whitelist.clone();
+    drop(s); // 关键：平台查询绝不持锁
+
+    // 平台查询 + 超时兜底：超时按「不抑制」处理——宁可多提醒一次，不可整个调度冻结
+    let mut reason: Option<&'static str> = None;
+    let mut fg_app = String::new();
+    if dnd_enabled {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(platform::query_dnd());
+        });
+        if let Ok(info) = rx.recv_timeout(Duration::from_secs(2)) {
+            fg_app = info.foreground_app;
+            reason = if info.fullscreen {
+                Some("fullscreen")
+            } else if info.mic_in_use {
+                Some("mic")
+            } else if info.idle_seconds > 300 {
+                Some("idle")
+            } else if !fg_app.is_empty()
+                && whitelist.iter().any(|w| fg_app.contains(w.as_str()))
+            {
+                Some("whitelist")
+            } else {
+                None
+            };
+        } else {
+            eprintln!("[keepmyeyes] query_dnd timed out (2s), treating as no-suppression");
+        }
+    }
+
+    // 重新加锁：等待期间状态可能被命令修改（跳过/延后/手动触发），重新校验
+    let mut s = state.lock().unwrap();
+    if s.overlay_open || s.paused_until.is_some() {
+        return;
+    }
+    let still_due = matches!(s.next_at, Some(t) if ScheduleState::now_ms() >= t);
+    if !still_due {
+        return;
+    }
+    if let Some(reason) = reason {
+        if !s.postponed_once {
+            s.postponed_once = true;
+            let _ = handle.emit(
+                "dnd-suppressed",
+                serde_json::json!({
+                    "timestamp": ScheduleState::now_ms(),
+                    "reason": reason,
+                    "app": fg_app,
+                }),
+            );
+        }
+        s.next_at = Some(ScheduleState::now_ms() + 60_000);
+        return;
+    }
+    eprintln!("[keepmyeyes] timer due, showing overlay");
+    s.postponed_once = false;
+    // 乐观置位防重入：建窗期间每秒 tick 不得再次派发
+    s.overlay_open = true;
+    s.next_at = None;
+    dispatch_show_overlay(handle);
 }
 
 /// 为每个目标显示器确保存在 overlay 窗口（预建常驻隐藏，保证即时弹出）；
@@ -106,12 +198,13 @@ fn sync_overlay_windows(
         )));
         result.push(win);
     }
-    // 销毁多余窗口（显示器减少或切 primary 模式）
+    // 销毁多余窗口（显示器减少或切 primary 模式）。
+    // 用 destroy 而非 close：close 会触发 CloseRequested，被下方关窗拦截逻辑挡住。
     for (label, w) in all.iter() {
         if label.starts_with("overlay-") {
             let idx: Option<usize> = label.trim_start_matches("overlay-").parse().ok();
             if idx.map_or(true, |i| i >= targets.len()) {
-                let _ = w.close();
+                let _ = w.destroy();
             }
         }
     }
@@ -125,6 +218,13 @@ fn dispatch_show_overlay(handle: &AppHandle) {
     let _ = handle.run_on_main_thread(move || {
         if let Err(e) = show_overlay(&h) {
             eprintln!("[keepmyeyes] show_overlay FAILED: {e}");
+            // 关键：弹出失败必须回滚乐观置位并重排，否则 overlay_open 永远为
+            // true，tick 认为遮罩开着——「再也不弹遮罩」的卡死根因。
+            let state: State<Mutex<ScheduleState>> = h.state();
+            let mut s = state.lock().unwrap();
+            s.overlay_open = false;
+            s.next_at = Some(ScheduleState::now_ms() + 60_000);
+            emit_schedule(&h, &s);
         }
     });
 }
@@ -324,6 +424,50 @@ fn get_skip_count(state: State<'_, Mutex<ScheduleState>>) -> Result<u32, String>
     Ok(state.lock().unwrap().skip_count)
 }
 
+/// 跳过本轮休息（预告期/浮窗/首页入口）：计一次连续跳过并立刻重排。
+#[tauri::command]
+fn skip_rest_once(
+    app: AppHandle,
+    state: State<'_, Mutex<ScheduleState>>,
+) -> Result<(), String> {
+    let mut s = state.lock().unwrap();
+    if s.overlay_open {
+        return Ok(()); // 遮罩已弹出，跳过走遮罩内流程
+    }
+    s.skip_count = s.skip_count.saturating_add(1);
+    let skip_count = s.skip_count;
+    s.schedule_from_now(); // 复位 approach_notified + 重排
+    emit_schedule(&app, &s);
+    drop(s);
+    let _ = app.emit("skip-changed", skip_count);
+    Ok(())
+}
+
+/// 延后本轮休息 N 分钟（预告期入口）：不计跳过，到新时间前仍会预告。
+#[tauri::command]
+fn postpone_rest(
+    app: AppHandle,
+    state: State<'_, Mutex<ScheduleState>>,
+    minutes: u32,
+) -> Result<(), String> {
+    let mut s = state.lock().unwrap();
+    let delta = minutes.max(1).min(60) as u64 * 60_000;
+    s.next_at = Some(s.next_at.unwrap_or_else(ScheduleState::now_ms) + delta);
+    s.approach_notified = false; // 新时间点前重新预告
+    emit_schedule(&app, &s);
+    Ok(())
+}
+
+/// 同步「休息预告」开关（前端设置页）。
+#[tauri::command]
+fn set_pre_notice(
+    state: State<'_, Mutex<ScheduleState>>,
+    enabled: bool,
+) -> Result<(), String> {
+    state.lock().unwrap().pre_notice_enabled = enabled;
+    Ok(())
+}
+
 #[tauri::command]
 fn pause_reminders(
     app: AppHandle,
@@ -444,11 +588,28 @@ fn get_schedule_state(state: State<'_, Mutex<ScheduleState>>) -> SchedulePayload
 
 pub fn run() {
     tauri::Builder::default()
+        // 单实例保护必须最先注册：二次启动时把已有实例的主窗口带回前台，
+        // 杜绝多实例并存导致的浮窗/遮罩/排程混乱。
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.show();
+                let _ = win.unminimize();
+                let _ = win.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
         ))
         .plugin(tauri_plugin_notification::init())
+        .on_window_event(|window, event| {
+            // 关窗只隐藏、App 驻留托盘：常驻提醒工具点红色 × 不应整个退出。
+            // 遮罩窗口更不能被关掉——overlay_open 状态只能经 overlay_done 复位。
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
         .manage(Mutex::new(ScheduleState::new()))
         .invoke_handler(tauri::generate_handler![
             set_reminder_interval,
@@ -457,6 +618,9 @@ pub fn run() {
             pause_reminders,
             resume_reminders,
             set_reminders_enabled,
+            skip_rest_once,
+            postpone_rest,
+            set_pre_notice,
             set_overlay_screens,
             set_dnd_config,
             is_dnd_active,
@@ -526,10 +690,20 @@ pub fn run() {
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 let mut last_tray_text = String::new();
+                let mut tick_count: u64 = 0;
                 loop {
                     tokio::time::sleep(Duration::from_secs(1)).await;
                     let state: State<Mutex<ScheduleState>> = handle.state();
                     let mut s = state.lock().unwrap();
+                    tick_count += 1;
+
+                    // 诊断日志：每 5 秒打印一次调度状态（排程不弹遮罩时用于定位）
+                    if tick_count % 5 == 0 {
+                        eprintln!(
+                            "[kme:tick] next_at={:?} paused={:?} overlay_open={} interval={}min pre_notice={}",
+                            s.next_at, s.paused_until, s.overlay_open, s.interval_min, s.pre_notice_enabled
+                        );
+                    }
 
                     if let Some(p) = s.paused_until {
                         if ScheduleState::now_ms() >= p {
@@ -539,59 +713,35 @@ pub fn run() {
                         }
                     }
 
-                    if !s.overlay_open && s.paused_until.is_none() {
-                        let due = match s.next_at {
-                            Some(t) => ScheduleState::now_ms() >= t,
-                            None => {
-                                s.schedule_from_now();
-                                emit_schedule(&handle, &s);
-                                false
+                    // 休息预告：到点前 30s 提醒一次（emit + 浮窗 pop），
+                    // 给用户跳过/延后的窗口；到点仍按原计划弹遮罩（护眼底线）。
+                    if s.pre_notice_enabled && !s.overlay_open && s.paused_until.is_none() {
+                        if let Some(t) = s.next_at {
+                            let now = ScheduleState::now_ms();
+                            if !s.approach_notified && t > now && t - now <= 30_000 {
+                                s.approach_notified = true;
+                                let _ = handle.emit(
+                                    "rest-approaching",
+                                    serde_json::json!({ "next_at": t }),
+                                );
+                                #[cfg(target_os = "macos")]
+                                platform::floating::pop(
+                                    "快到休息时间了",
+                                    "稍后开始 20 秒远眺；正在忙可以跳过这次",
+                                );
                             }
-                        };
-                        if due {
-                            // 智能免打扰：到点先查系统状态，任一命中 → 推迟 1min 重查
-                            if s.dnd_enabled {
-                                let info = platform::query_dnd();
-                                let reason = match &info {
-                                    _ if info.fullscreen => Some("fullscreen"),
-                                    _ if info.mic_in_use => Some("mic"),
-                                    _ if info.idle_seconds > 300 => Some("idle"),
-                                    _ if !info.foreground_app.is_empty()
-                                        && s.whitelist
-                                            .iter()
-                                            .any(|w| info.foreground_app.contains(w.as_str())) =>
-                                    {
-                                        Some("whitelist")
-                                    }
-                                    _ => None,
-                                };
-                                if let Some(reason) = reason {
-                                    if !s.postponed_once {
-                                        s.postponed_once = true;
-                                        let _ = handle.emit(
-                                            "dnd-suppressed",
-                                            serde_json::json!({
-                                                "timestamp": ScheduleState::now_ms(),
-                                                "reason": reason,
-                                                "app": info.foreground_app,
-                                            }),
-                                        );
-                                    }
-                                    s.next_at = Some(ScheduleState::now_ms() + 60_000);
-                                    continue;
-                                }
-                            }
-                            eprintln!("[keepmyeyes] timer due, showing overlay");
-                            s.postponed_once = false;
-                            // 乐观置位防重入：建窗期间每秒 tick 不得再次派发
-                            s.overlay_open = true;
-                            s.next_at = None;
-                            dispatch_show_overlay(&handle);
                         }
                     }
 
+                    // 托盘文案先在锁内算好，释放锁后再做到点处理
+                    // （tick_due_phase 内部要重新拿锁——std Mutex 不可重入，
+                    //   持锁调用它会自我死锁，2026-12-15 案例已验证）
                     let text = tray_text(&s);
                     drop(s);
+
+                    // 到点处理（内部自管理锁：平台查询不持锁，防死锁）
+                    tick_due_phase(&handle);
+
                     if text != last_tray_text {
                         let handles = handle.state::<TrayHandles>();
                         let _ = handles.countdown.set_text(&text);

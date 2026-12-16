@@ -10,7 +10,7 @@ export type IconName =
   | "monitor" | "shield" | "sliders" | "heart" | "trash"
   | "check" | "x" | "plus" | "chevron-right" | "info"
   | "wind" | "target" | "activity" | "zap" | "coffee"
-  | "rotate" | "bell" | "power" | "calendar";
+  | "rotate" | "bell" | "power" | "calendar" | "download";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   eye: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="3" /></>,
@@ -38,6 +38,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
   target: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" /></>,
   activity: <path d="M3 12h4l3-7 4 14 3-7h4" />,
   zap: <path d="M13 3 5 13h6l-1 8 8-10h-6l1-8Z" />,
+  download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /><path d="M12 15V3" /></>,
   coffee: <><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8ZM17 9h2a2.5 2.5 0 0 1 0 5h-2M4 21h13" /><path d="M8 3v2M12 3v2" /></>,
   rotate: <><path d="M20 11a8 8 0 1 0-2.3 6.7" /><path d="M20 5v6h-6" /></>,
   bell: <><path d="M18 8a6 6 0 0 0-12 0c0 6-3 7-3 9h18c0-2-3-3-3-9ZM10 21h4" /></>,

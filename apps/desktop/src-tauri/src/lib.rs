@@ -610,6 +610,10 @@ pub fn run() {
             None,
         ))
         .plugin(tauri_plugin_notification::init())
+        // 自动更新：端点/公钥在 tauri.conf.json 的 plugins.updater；
+        // process 提供 relaunch（安装完成后重启进新版）。
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .on_window_event(|window, event| {
             // 关窗只隐藏、App 驻留托盘：常驻提醒工具点红色 × 不应整个退出。
             // 遮罩窗口更不能被关掉——overlay_open 状态只能经 overlay_done 复位。

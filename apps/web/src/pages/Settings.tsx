@@ -3,6 +3,7 @@ import { Button, Card, Chip, SettingRow, Toggle } from "../components/ui";
 import { Icon } from "../components/Icon";
 import { clearAllData } from "../lib/db";
 import { isDesktopShell, shellListRunningApps } from "../lib/shell";
+import { checkForUpdate, installUpdate, updaterAvailable, type UpdatePhase } from "../lib/updater";
 import { useBlinkTracker } from "../lib/useBlinkTracker";
 import { useAppStore } from "../store";
 
@@ -17,6 +18,11 @@ export function Settings() {
   const [runningApps, setRunningApps] = useState<string[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
+  // 应用更新：当前版本 + 检查/安装状态机
+  const [appVersion, setAppVersion] = useState("");
+  const [updatePhase, setUpdatePhase] = useState<UpdatePhase>("idle");
+  const [updateMsg, setUpdateMsg] = useState<string | null>(null);
+  const [updatePercent, setUpdatePercent] = useState(-1);
 
   // 拉取运行中的应用，供白名单点选（只在桌面模式、免打扰开启时按需加载）
   useEffect(() => {
@@ -76,6 +82,42 @@ export function Settings() {
     if (b) {
       updateSettings({ openBaseline: b });
       setCalibrating(false);
+    }
+  };
+
+  // 当前版本号（桌面 shell 才有意义）
+  useEffect(() => {
+    if (!desktop) return;
+    import("@tauri-apps/api/app").then(({ getVersion }) => void getVersion().then(setAppVersion));
+  }, [desktop]);
+
+  const doCheckUpdate = async () => {
+    setUpdatePhase("checking");
+    setUpdateMsg(null);
+    try {
+      const v = await checkForUpdate();
+      if (v) {
+        setUpdateMsg(`发现新版本 v${v}`);
+        setUpdatePhase("available");
+      } else {
+        setUpdateMsg("已是最新版本");
+        setUpdatePhase("up-to-date");
+      }
+    } catch {
+      setUpdateMsg("检查更新失败，请检查网络后重试");
+      setUpdatePhase("error");
+    }
+  };
+
+  const doInstallUpdate = async () => {
+    setUpdatePhase("downloading");
+    setUpdatePercent(-1);
+    try {
+      await installUpdate((p) => setUpdatePercent(p.percent));
+      // relaunch 后不会走到这里；Windows 由安装器自行重启
+    } catch {
+      setUpdateMsg("下载或安装失败，请稍后再试");
+      setUpdatePhase("error");
     }
   };
 
@@ -384,6 +426,51 @@ export function Settings() {
           last
         />
       </Card>
+
+      {desktop && updaterAvailable && (
+        <Card>
+          <div className="flex items-start gap-4">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
+              <Icon name="download" size={18} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-medium">
+                应用更新{appVersion ? <span className="ml-1.5 text-xs text-muted">当前 v{appVersion}</span> : null}
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                检查新版本并自动下载安装，安装完成后应用会自动重启。
+              </p>
+              {updatePhase === "downloading" && (
+                <div className="mt-2.5 h-1.5 w-56 overflow-hidden rounded-full bg-line">
+                  <div
+                    className={updatePercent >= 0 ? "h-full rounded-full bg-accent transition-all" : "h-full w-1/3 animate-pulse rounded-full bg-accent"}
+                    style={updatePercent >= 0 ? { width: `${updatePercent}%` } : undefined}
+                  />
+                </div>
+              )}
+              {updatePercent >= 0 && updatePhase === "downloading" && (
+                <p className="mt-1.5 text-[11px] tabular-nums text-muted">已下载 {updatePercent}%</p>
+              )}
+              <div className="mt-3 flex items-center gap-3">
+                <Button
+                  variant="ghost"
+                  icon="sparkles"
+                  onClick={doCheckUpdate}
+                  disabled={updatePhase === "checking" || updatePhase === "downloading"}
+                >
+                  {updatePhase === "checking" ? "检查中…" : "检查更新"}
+                </Button>
+                {updatePhase === "available" && (
+                  <Button onClick={doInstallUpdate}>下载并安装</Button>
+                )}
+                {updateMsg && updatePhase !== "downloading" && (
+                  <span className={`text-xs ${updatePhase === "error" ? "text-bad" : "text-ok"}`}>{updateMsg}</span>
+                )}
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
 
       <Card>
         <div className="flex items-start gap-4">

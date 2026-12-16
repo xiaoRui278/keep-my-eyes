@@ -155,28 +155,22 @@ fn exec_effect(
         Effect::HideOverlay => dispatch_hide_overlay(app),
         Effect::QueryDnd => query_dnd_and_resolve(app, dnd_snap.clone()),
         Effect::PanelSetState(s) => {
-            #[cfg(target_os = "macos")]
             platform::floating::set_state(s.as_i32());
-            #[cfg(not(target_os = "macos"))]
-            drop(s);
         }
         Effect::PanelPopRestApproach => {
-            #[cfg(target_os = "macos")]
-            {
-                platform::floating::pop_with_state(
-                    "快到休息时间了",
-                    "稍后开始 20 秒远眺；正在忙可以跳过这次",
-                    PanelStatus::RestApproaching.as_i32(),
-                );
-                // 顶部卡片展开对专注屏幕内容的用户不够显眼：
-                // 机器人抓绳垂到屏幕内容区（纯视觉，点击穿透），8 秒后爬回
-                platform::floating::robot_descend(
-                    8.0,
-                    PanelStatus::RestApproaching.as_i32(),
-                    "该休息啦！",
-                    "20 秒远眺 · 正在忙可跳过",
-                );
-            }
+            platform::floating::pop_with_state(
+                "快到休息时间了",
+                "稍后开始 20 秒远眺；正在忙可以跳过这次",
+                PanelStatus::RestApproaching.as_i32(),
+            );
+            // 顶部卡片展开对专注屏幕内容的用户不够显眼：
+            // 机器人抓绳垂到屏幕内容区（纯视觉，点击穿透），8 秒后爬回
+            platform::floating::robot_descend(
+                8.0,
+                PanelStatus::RestApproaching.as_i32(),
+                "该休息啦！",
+                "20 秒远眺 · 正在忙可跳过",
+            );
         }
         Effect::Log(msg) => klog(&msg),
     }
@@ -215,13 +209,10 @@ fn query_dnd_and_resolve(app: &AppHandle, snap: Option<(bool, Vec<String>)>) {
 /// 浮窗 6s 提醒回落不能被托盘刷新上限等拖延，故精确并入同一计划。
 fn merged_deadline(core: &ScheduleCore, now: u64) -> Option<u64> {
     let dl = hook::next_deadline(core, now);
-    #[cfg(target_os = "macos")]
-    return match platform::floating::next_alert_deadline() {
+    match platform::floating::next_alert_deadline() {
         Some(t) => Some(dl.map_or(t, |d: u64| d.min(t))),
         None => dl,
-    };
-    #[cfg(not(target_os = "macos"))]
-    dl
+    }
 }
 
 /// 为每个目标显示器确保存在 overlay 窗口（预建常驻隐藏，保证即时弹出）；
@@ -284,7 +275,6 @@ fn dispatch_show_overlay(handle: &AppHandle) {
     let h = handle.clone();
     let _ = handle.run_on_main_thread(move || {
         // 遮罩弹出瞬间收回垂降机器人（用户可能已点「立即休息」），避免挂在遮罩上
-        #[cfg(target_os = "macos")]
         platform::floating::robot_cancel();
         if let Err(e) = show_overlay(&h) {
             klog(&format!("show_overlay FAILED: {e}"));
@@ -412,14 +402,12 @@ fn hide_overlay(app: &AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 fn show_floating_window() -> Result<(), String> {
-    #[cfg(target_os = "macos")]
     platform::floating::show();
     Ok(())
 }
 
 #[tauri::command]
 fn hide_floating_window() -> Result<(), String> {
-    #[cfg(target_os = "macos")]
     platform::floating::hide();
     Ok(())
 }
@@ -427,7 +415,6 @@ fn hide_floating_window() -> Result<(), String> {
 /// 提醒到达时展开浮窗并显示文案（浮窗开关关闭时前端不会调用）。
 #[tauri::command]
 fn pop_floating_window(title: String, detail: String) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
     platform::floating::pop(&title, &detail);
     Ok(())
 }
@@ -435,15 +422,13 @@ fn pop_floating_window(title: String, detail: String) -> Result<(), String> {
 /// 设置浮窗机器人状态：0 待机 / 1 检测中 / 2 提醒 / 3 休息。
 #[tauri::command]
 fn set_floating_state(state: i32) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
     platform::floating::set_state(state);
     Ok(())
 }
 
-/// 实时检测开关状态同步到浮窗（eye / eye.slash 切换图标）。其他平台无浮窗实现。
+/// 实时检测开关状态同步到浮窗（eye / eye.slash 切换图标）。
 #[tauri::command]
 fn set_floating_detect_enabled(enabled: bool) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
     platform::floating::set_detect_enabled(enabled);
     Ok(())
 }
@@ -451,7 +436,6 @@ fn set_floating_detect_enabled(enabled: bool) -> Result<(), String> {
 /// 更新浮窗今日眨眼数（收起态右侧 + 展开态数据格）。
 #[tauri::command]
 fn set_floating_count(count: i32) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
     platform::floating::set_count(count);
     Ok(())
 }
@@ -459,7 +443,6 @@ fn set_floating_count(count: i32) -> Result<(), String> {
 /// 更新浮窗展开态今日休息数。
 #[tauri::command]
 fn set_floating_rest_count(count: i32) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
     platform::floating::set_rest_count(count);
     Ok(())
 }
@@ -649,14 +632,12 @@ pub fn run() {
         ])
         .setup(|app| {
             klog("app starting up");
-            // macOS：初始化原生浮窗 FFI（注册按钮回调 + 保存 AppHandle）
-            #[cfg(target_os = "macos")]
+            // 初始化原生浮窗 FFI（macOS NSPanel / Windows 分层窗口，注册按钮回调 + 保存 AppHandle）
             platform::floating::init(app.handle().clone());
 
             // 浮窗「立即休息」「跳过」按钮：Rust 侧直接进 HookIntake 单一入口。
             // 此前经前端绕行（Rust emit → 前端监听 → invoke 命令），
             // 链路长且两条入口并存有双计风险；现在原生回调一步到位。
-            #[cfg(target_os = "macos")]
             {
                 let h = app.handle().clone();
                 app.listen("floating-rest-now", move |_e| {
@@ -717,7 +698,6 @@ pub fn run() {
                 let mut last_tray_text = String::new();
                 loop {
                     // 浮窗提醒态到期回落（panel-core 纯函数语义；提前醒来调用无害）
-                    #[cfg(target_os = "macos")]
                     platform::floating::alert_tick();
 
                     // 锁内快照：托盘文案 + 下一唤醒点

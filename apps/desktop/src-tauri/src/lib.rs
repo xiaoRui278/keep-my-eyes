@@ -162,11 +162,21 @@ fn exec_effect(
         }
         Effect::PanelPopRestApproach => {
             #[cfg(target_os = "macos")]
-            platform::floating::pop_with_state(
-                "快到休息时间了",
-                "稍后开始 20 秒远眺；正在忙可以跳过这次",
-                PanelStatus::RestApproaching.as_i32(),
-            );
+            {
+                platform::floating::pop_with_state(
+                    "快到休息时间了",
+                    "稍后开始 20 秒远眺；正在忙可以跳过这次",
+                    PanelStatus::RestApproaching.as_i32(),
+                );
+                // 顶部卡片展开对专注屏幕内容的用户不够显眼：
+                // 机器人抓绳垂到屏幕内容区（纯视觉，点击穿透），8 秒后爬回
+                platform::floating::robot_descend(
+                    8.0,
+                    PanelStatus::RestApproaching.as_i32(),
+                    "该休息啦！",
+                    "20 秒远眺 · 正在忙可跳过",
+                );
+            }
         }
         Effect::Log(msg) => klog(&msg),
     }
@@ -273,6 +283,9 @@ fn sync_overlay_windows(
 fn dispatch_show_overlay(handle: &AppHandle) {
     let h = handle.clone();
     let _ = handle.run_on_main_thread(move || {
+        // 遮罩弹出瞬间收回垂降机器人（用户可能已点「立即休息」），避免挂在遮罩上
+        #[cfg(target_os = "macos")]
+        platform::floating::robot_cancel();
         if let Err(e) = show_overlay(&h) {
             klog(&format!("show_overlay FAILED: {e}"));
             intake(&h, HookEvent::ShowOverlayFailed);

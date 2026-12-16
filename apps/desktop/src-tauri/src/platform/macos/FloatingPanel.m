@@ -41,6 +41,8 @@ static BOOL g_detectEnabled = NO;
 
 // 弹簧补间前向声明（KMEActionTarget.springTick 在类实现中调用）
 static void KMESpringTickImpl(void);
+// 垂降动画帧（KMEActionTarget.descendTick 在类实现中调用，实现见垂降段）
+static void KMEDescendTick(void);
 
 static NSPanel *g_panel = nil;
 static id g_dragMonitor = nil;
@@ -79,6 +81,24 @@ static BOOL g_isDragging = NO;
 static NSTimer *g_screenWatchTimer = nil;   // 前台 App / Space / 屏幕变化轮询兜底
 static NSDate *g_ignoreFollowUntil = nil;   // 用户拖动后短暂抑制跟随，避免立刻被拉回
 static BOOL g_followEnabled = NO;
+
+// ── 机器人垂降提醒（休息预告增强）──────────────────────────────
+// 顶部卡片展开对专注屏幕内容的用户不够显眼：绳子先垂下来，机器人「看到」
+// 绳子后从悬浮窗里跑过去、抓绳滑下提醒，此时悬浮窗里机器人真的消失；提醒完
+// 顺绳爬回、跑回悬浮窗原位，最后绳子收起——一条连贯动作。
+// 垂降窗是透明、完全点击穿透的独立 NSPanel，左对齐并顶对齐悬浮窗，这样
+// 机器人「家」的屏幕坐标与浮窗内机器人重合，离窗/归位不会瞬移穿帮。
+// 七阶段：0 绳垂下 → 1 跑到绳边 → 2 抓绳下滑 → 3 悬停 → 4 爬回顶 →
+//         5 跑回家 → 6 绳收起。
+@class KMEDescendView;
+static KMEDescendView *g_descendView = nil;
+static NSPanel *g_descendPanel = nil;       // 垂降窗（懒建复用）
+static NSTimer *g_descendTimer = nil;       // 60fps 动画驱动
+static NSTimeInterval g_descendStart = 0;
+static double g_descendHold = 8.0;          // 悬停时长（秒）
+static NSInteger g_descendPhase = 0;        // 0..6（见上）
+static BOOL g_robotAway = NO;               // 机器人正在绳上（悬浮窗内隐藏）
+static void KMESetRobotAway(BOOL away);     // 悬浮窗内机器人隐藏/归位
 
 #pragma mark - 焦点与贴顶
 
@@ -184,6 +204,9 @@ static void KMESetExpanded(BOOL expanded, BOOL animated);
 }
 - (void)springTick {
   KMESpringTickImpl();
+}
+- (void)descendTick {
+  KMEDescendTick();
 }
 - (void)collapseIfIdle {
   if (!g_panel || !g_expanded) return;
@@ -817,6 +840,140 @@ static NSArray<NSString *> *KMERobotClosedRows(void) {
 static KMERobotView *g_robotCollapsed = nil;
 static KMERobotView *g_robotExpanded = nil;
 
+#pragma mark - 机器人垂降提醒
+
+static CGFloat KMEDescendSwingX(void);  // 前置声明：视图布局依赖摆动位移
+
+/// 垂降窗内容：绳子（从窗顶垂下，长度独立于机器人位置）+ 机器人（KMERobotView
+/// 复用）+ 气泡文案。整窗透明且 ignoresMouseEvents，只作视觉信号。
+/// 机器人 frame 由 KMEDescendTick 逐帧按 7 阶段算出（含横向跑动 robotX），
+/// 绳子长度 ropeLen 独立驱动（始终比机器人停留位置更长，末端垂在机器人下方）。
+/// 机器人尺寸 34pt，与浮窗展开态一致；「家」坐标与浮窗内机器人屏幕重合。
+@interface KMEDescendView : NSView
+@property (nonatomic) CGFloat robotX;         // 机器人横向中心（跑动时变化）
+@property (nonatomic) CGFloat robotY;         // 机器人 frame.origin.y（下滑时变化）
+@property (nonatomic) CGFloat ropeLen;        // 绳子长度（从窗顶算起）
+@property (nonatomic) BOOL robotShown;        // 机器人是否出现在垂降窗（离窗=YES）
+@property (nonatomic) BOOL bubbleShown;       // 气泡是否出现（悬停才弹）
+@property (nonatomic) CGFloat ropeX;          // 绳子固定横向位置（机器人抓握点）
+@property (nonatomic) CGFloat homeX;          // 「家」横向位置（= 浮窗机器人屏幕位置）
+@property (nonatomic) CGFloat ropeExtra;      // 悬停时机器人底部高于绳末端的长度（抓在绳中段）
+@property (nonatomic) NSString *line1;
+@property (nonatomic) NSString *line2;
+@property (nonatomic, strong) KMERobotView *robot;
+@end
+
+@implementation KMEDescendView
+
+- (instancetype)initWithFrame:(NSRect)frame {
+  if (self = [super initWithFrame:frame]) {
+    _line1 = @"";
+    _line2 = @"";
+    _ropeLen = 0;
+    _robotShown = NO;
+    _ropeX = 52.0;        // 垂降窗内固定挂点（比「家」右移 36pt，跑动可见）
+    _homeX = 16.0;        // 「家」= 浮窗展开态机器人局部 x（左对齐后屏幕重合）
+    _ropeExtra = 44.0;    // 绳末端比机器人底部更低：机器人抓在绳中段而非顶端
+    _robotX = _homeX;
+    _robotY = 0;
+    _robot = [[KMERobotView alloc] initWithFrame:NSMakeRect(_homeX, 0, 34, 34)];
+    _robot.hidden = YES;
+    [self addSubview:_robot];
+  }
+  return self;
+}
+
+/// 每帧由 tick 设置 robotX/robotY/ropeLen 后统一摆位；摆动只作用于挂绳阶段。
+/// 一次性批量写入（不逐个 setter）避免中间态抖动。
+- (void)layoutRobotX:(CGFloat)x y:(CGFloat)y shown:(BOOL)shown rope:(CGFloat)rope bubble:(BOOL)bubble {
+  _robotX = x; _robotY = y; _robotShown = shown; _ropeLen = rope; _bubbleShown = bubble;
+  CGFloat swing = KMEDescendSwingX();
+  [_robot setFrame:NSMakeRect(x + swing, y, 34.0, 34.0)];
+  _robot.hidden = !shown;
+  [self setNeedsDisplay:YES];
+}
+
+/// 兼容旧调用点：用当前 ivar 值整体重摆一次。
+- (void)applyLayout {
+  [self layoutRobotX:_robotX y:_robotY shown:_robotShown rope:_ropeLen bubble:_bubbleShown];
+}
+- (void)setRobotX:(CGFloat)robotX { _robotX = robotX; [self applyLayout]; }
+- (void)setRobotY:(CGFloat)robotY { _robotY = robotY; [self applyLayout]; }
+- (void)setRopeLen:(CGFloat)ropeLen { _ropeLen = ropeLen; [self applyLayout]; }
+- (void)setRobotShown:(BOOL)robotShown { _robotShown = robotShown; [self applyLayout]; }
+- (void)setBubbleShown:(BOOL)bubbleShown { _bubbleShown = bubbleShown; [self applyLayout]; }
+
+- (void)drawRect:(NSRect)dirtyRect {
+  [super drawRect:dirtyRect];
+  CGFloat swing = KMEDescendSwingX();
+  CGFloat ropeX = _ropeX + swing;             // 绳子顶端挂点（随摆动轻摆）
+  CGFloat ropeEndY = self.bounds.size.height - self.ropeLen;
+  // 绳子：从窗顶垂到末端，长度独立——末端低于机器人抓握位置（ropeExtra）。
+  NSBezierPath *rope = [NSBezierPath bezierPath];
+  [rope setLineWidth:2.0];
+  [rope moveToPoint:NSMakePoint(ropeX, self.bounds.size.height)];
+  [rope lineToPoint:NSMakePoint(ropeX, ropeEndY)];
+  [[NSColor colorWithCalibratedWhite:0.45 alpha:0.85] setStroke];
+  [rope stroke];
+  // 绳末端小握把
+  NSBezierPath *bar = [NSBezierPath bezierPath];
+  [bar setLineWidth:3.0];
+  [bar moveToPoint:NSMakePoint(ropeX - 7.0, ropeEndY)];
+  [bar lineToPoint:NSMakePoint(ropeX + 7.0, ropeEndY)];
+  [[NSColor colorWithCalibratedWhite:0.35 alpha:0.9] setStroke];
+  [bar stroke];
+  if (!self.robotShown || !self.bubbleShown) return;
+  // 气泡跟随机器人（不再依赖 offset），只在悬停阶段绘制。
+  CGFloat robotTop = _robot.frame.origin.y;
+  NSRect bubble = NSMakeRect(_robotX + 34.0 + swing + 8.0, robotTop + 4.0, 142.0, 52.0);
+  NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:bubble xRadius:10.0 yRadius:10.0];
+  [[NSColor colorWithCalibratedWhite:0.13 alpha:0.94] setFill];
+  [path fill];
+  NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new];
+  ps.lineSpacing = 1.5;
+  NSDictionary *l1 = @{ NSFontAttributeName: [NSFont systemFontOfSize:12.5 weight:NSFontWeightSemibold],
+                        NSForegroundColorAttributeName: [NSColor colorWithCalibratedWhite:0.95 alpha:1.0],
+                        NSParagraphStyleAttributeName: ps };
+  NSDictionary *l2 = @{ NSFontAttributeName: [NSFont systemFontOfSize:10.5],
+                        NSForegroundColorAttributeName: [NSColor colorWithCalibratedWhite:0.78 alpha:1.0] };
+  [self.line1 drawInRect:NSMakeRect(bubble.origin.x + 10.0, bubble.origin.y + 26.0, bubble.size.width - 16.0, 16.0)
+          withAttributes:l1];
+  [self.line2 drawInRect:NSMakeRect(bubble.origin.x + 10.0, bubble.origin.y + 8.0, bubble.size.width - 16.0, 14.0)
+          withAttributes:l2];
+}
+@end
+
+/// 悬浮窗内的机器人隐藏/归位：机器人「离开」悬浮窗时收起，「回家」时恢复。
+static void KMESetRobotAway(BOOL away) {
+  g_robotAway = away;
+  if (g_robotCollapsed) [g_robotCollapsed setHidden:away];
+  if (g_robotExpanded) [g_robotExpanded setHidden:away];
+}
+
+/// 7 阶段时间轴（秒）。各阶段放慢、留足观感，跑动是独立的新阶段。
+/// 阶段：0 绳垂下 → 1 跑到绳边 → 2 抓绳下滑 → 3 悬停 → 4 爬回顶 → 5 跑回家 → 6 收绳
+static const double kRopeDownT = 0.9;   // 绳子缓缓垂下（机器人仍在窗内「看着」）
+static const double kRunOutT   = 0.9;   // 机器人从家横向跑到绳子边（带小跳）
+static const double kClimbDownT= 1.6;   // 抓绳缓缓下滑
+static const double kClimbUpT  = 1.4;   // 顺绳爬回顶部
+static const double kRunHomeT  = 0.9;   // 从绳子边跑回悬浮窗
+static const double kRopeUpT   = 0.8;   // 绳子最后收起
+/// 摆动位移：仅在机器人挂绳期间（下滑/悬停/爬回）渐起渐收，首尾收敛到 0 防跳变。
+static CGFloat KMEDescendSwingX(void) {
+  if (!g_descendView) return 0;
+  NSTimeInterval t = [[NSDate date] timeIntervalSinceReferenceDate] - g_descendStart;
+  double t1 = kRopeDownT + kRunOutT;                     // 下滑开始
+  double t3 = t1 + kClimbDownT + g_descendHold;          // 爬回开始
+  double t4 = t3 + kClimbUpT;                            // 跑回家开始
+  if (t < t1 || t > t4) return 0;
+  double env;
+  if (t < t1 + kClimbDownT) env = (t - t1) / kClimbDownT;                 // 下滑渐起
+  else if (t < t3) env = 1.0;                                             // 悬停保持
+  else env = 1.0 - (t - t3) / kClimbUpT;                                  // 爬回渐收
+  return (CGFloat)(sin(t * 2.6) * 4.0 * env);
+}
+
+
 // 展开态状态徽标：文案与配色跟随机器人状态
 static NSString *KMEStatusText(void) {
   switch (g_robotState) {
@@ -954,6 +1111,7 @@ static void KMEBuildExpandedContent(CGFloat w, CGFloat h) {
   // 机器人（左侧，稍大一点，配合加高后的卡片）
   g_robotExpanded = [[KMERobotView alloc] initWithFrame:NSMakeRect(16, h - 44, 34, 34)];
   [g_robotExpanded setMasterState:g_robotState];
+  [g_robotExpanded setHidden:g_robotAway];  // 机器人正在绳上：重建后仍保持离窗状态
   [g_expandedBox addSubview:g_robotExpanded];
 
   // 标题 / 副标题（提醒时会被替换）。给右侧状态徽标留出空间。
@@ -1037,6 +1195,7 @@ static void KMEBuildCollapsedContent(CGFloat w, CGFloat h) {
   CGFloat robotSize = fmin(26.0, h - 10.0);
   g_robotCollapsed = [[KMERobotView alloc] initWithFrame:NSMakeRect(12, (h - robotSize) / 2.0, robotSize, robotSize)];
   [g_robotCollapsed setMasterState:g_robotState];
+  [g_robotCollapsed setHidden:g_robotAway];  // 机器人正在绳上：重建后仍保持离窗状态
   [g_collapsedBox addSubview:g_robotCollapsed];
 
   // 状态文字：机器人右侧（对齐 CodeIsland 的「应用名 + 状态」信息密度）
@@ -1153,6 +1312,9 @@ void kme_float_hide(void) {
     [g_collapseTimer invalidate];
     g_collapseTimer = nil;
     [g_panel orderOut:nil];
+    if (g_descendTimer) { [g_descendTimer invalidate]; g_descendTimer = nil; }
+    if (g_descendPanel.isVisible) [g_descendPanel orderOut:nil];  // 浮窗关闭垂降一并收回
+    KMESetRobotAway(NO);  // 机器人归位（随浮窗一起隐藏）
     [[KMEFocusWatcher shared] stop];   // 隐藏时停掉轮询与通知，省电
   });
 }
@@ -1203,6 +1365,158 @@ void kme_float_pop_ex(const char *title, const char *detail, int state, const ch
                                                    selector:@selector(collapseIfIdle)
                                                    userInfo:nil
                                                   repeats:NO];
+  });
+}
+
+#pragma mark - 机器人垂降提醒（休息预告增强）
+
+/// 垂降动画帧（7 阶段连贯叙事）：
+/// 0 绳垂下 → 1 机器人离窗跑到绳边 → 2 抓绳下滑 → 3 悬停提醒 →
+/// 4 顺绳爬回顶部 → 5 跑回悬浮窗 → 6 绳子收起。
+/// 机器人「离窗」在阶段 1 起点（它已经从浮窗跑出来了），「归位」在阶段 5 终点
+/// （跑回家后）——窗内机器人在整个户外旅程中都是隐藏的，动作连贯不穿帮。
+static void KMEDescendTick(void) {
+  if (!g_descendPanel || !g_descendView) return;
+  double t = [[NSDate date] timeIntervalSinceReferenceDate] - g_descendStart;
+  KMEDescendView *v = g_descendView;
+
+  // 7 阶段边界时刻
+  double eRopeDown = kRopeDownT;
+  double eRunOut   = eRopeDown + kRunOutT;
+  double eClimbDn  = eRunOut + kClimbDownT;
+  double eHold     = eClimbDn + g_descendHold;
+  double eClimbUp  = eHold + kClimbUpT;
+  double eRunHome  = eClimbUp + kRunHomeT;
+  double eAll      = eRunHome + kRopeUpT;
+
+  // 几何：绳子垂好后固定不动，机器人抓着它滑上滑下——这样机器人抓在绳中段，
+  // 绳末端始终在它脚下 ropeExtra 处（而不是挂在绳顶端）。
+  CGFloat ropeX = v.ropeX;
+  CGFloat homeX = v.homeX;
+  CGFloat robotSize = 34.0;
+  CGFloat homeTop = v.bounds.size.height - 10.0 - robotSize;  // 家（窗顶下沿）
+  CGFloat ropeEndY = 30.0;                          // 绳末端距窗底 30pt（悬在内容区）
+  CGFloat ropeFull = v.bounds.size.height - ropeEndY;         // 绳满长（恒定）
+  CGFloat dropBottom = ropeEndY + v.ropeExtra;      // 机器人悬停时底部 y（= 绳末端 + 44）
+#define LAYOUT(x_, y_, shown_, rope_, bubble_) \
+  [v layoutRobotX:(x_) y:(y_) shown:(shown_) rope:(rope_) bubble:(bubble_)]
+
+  if (t < eRopeDown) {                            // 0 绳子先垂下来（机器人还在窗内「看着」）
+    g_descendPhase = 0;
+    double p = t / kRopeDownT;
+    LAYOUT(homeX, homeTop, NO, ropeFull * (1.0 - pow(1.0 - p, 3.0)), NO);
+  } else if (t < eRunOut) {                       // 1 机器人从家跑到绳子边（离窗那一瞬隐藏窗内机器人）
+    if (g_descendPhase != 1) { g_descendPhase = 1; KMESetRobotAway(YES); }
+    double p = (t - eRopeDown) / kRunOutT;
+    double e = p < 0.5 ? 2*p*p : 1.0 - pow(-2*p+2, 2)/2;          // easeInOutQuad
+    CGFloat hop = sin(p * M_PI) * 5.0;                              // 跑动小跳（首尾为 0）
+    LAYOUT(homeX + (ropeX - homeX) * e, homeTop + hop, YES, ropeFull, NO);
+  } else if (t < eClimbDn) {                      // 2 抓绳下滑（绳已固定，机器人顺绳滑下）
+    g_descendPhase = 2;
+    double p = (t - eRunOut) / kClimbDownT;
+    double e = 1.0 - pow(1.0 - p, 3.0);                             // easeOutCubic
+    CGFloat y = homeTop + (dropBottom - homeTop) * e;
+    LAYOUT(ropeX, y, YES, ropeFull, NO);
+  } else if (t < eHold) {                         // 3 悬停提醒（气泡弹出）
+    g_descendPhase = 3;
+    LAYOUT(ropeX, dropBottom, YES, ropeFull, YES);
+  } else if (t < eClimbUp) {                      // 4 顺绳爬回顶部
+    g_descendPhase = 4;
+    double p = (t - eHold) / kClimbUpT;
+    double e = p < 0.5 ? 2*p*p : 1.0 - pow(-2*p+2, 2)/2;            // easeInOutQuad
+    CGFloat y = dropBottom + (homeTop - dropBottom) * e;
+    LAYOUT(ropeX, y, YES, ropeFull, NO);
+  } else if (t < eRunHome) {                      // 5 从绳子边跑回悬浮窗（带小跳）
+    if (g_descendPhase != 5) { g_descendPhase = 5; }
+    double p = (t - eClimbUp) / kRunHomeT;
+    double e = p < 0.5 ? 2*p*p : 1.0 - pow(-2*p+2, 2)/2;
+    CGFloat hop = sin(p * M_PI) * 5.0;
+    LAYOUT(ropeX + (homeX - ropeX) * e, homeTop + hop, YES, ropeFull, NO);
+  } else if (t < eAll) {                          // 6 机器人到家归位，绳子最后收起
+    if (g_descendPhase != 6) { g_descendPhase = 6; KMESetRobotAway(NO); }
+    double p = (t - eRunHome) / kRopeUpT;
+    LAYOUT(homeX, homeTop, NO, ropeFull * (1.0 - p * p), NO);
+  } else {                                        // 结束：整窗收起
+    [g_descendTimer invalidate];
+    g_descendTimer = nil;
+    g_descendPhase = 0;
+    KMESetRobotAway(NO);
+    [g_descendPanel orderOut:nil];
+    return;
+  }
+}
+
+/// 外部取消（遮罩弹出 / 浮窗关闭时调用）：立即收回垂降窗。
+void kme_float_robot_cancel(void);
+
+/// 机器人抓绳从浮窗垂到屏幕内容区提醒，悬停 hold_seconds 后爬回。
+/// 独立透明窗口 + ignoresMouseEvents：不抢焦点、不挡任何点击。
+/// state 传机器人姿势（休息预告用 4，绘制复用提醒态动效）。
+void kme_float_robot_descend(double hold_seconds, int state, const char *line1, const char *line2) {
+  NSString *l1 = line1 ? [NSString stringWithUTF8String:line1] : @"";
+  NSString *l2 = line2 ? [NSString stringWithUTF8String:line2] : @"";
+  dispatch_async(dispatch_get_main_queue(), ^{
+    if (!g_panel || ![g_panel isVisible]) return;   // 浮窗未显示不垂降
+    const CGFloat kWinW = 248.0, kWinH = 290.0;  // 宽度容纳绳子+机器人+气泡完整展开
+    if (!g_descendPanel) {
+      NSRect frame = NSMakeRect(0, 0, kWinW, kWinH);
+      g_descendPanel = [[NSPanel alloc] initWithContentRect:frame
+                                                    styleMask:NSWindowStyleMaskBorderless |
+                                                              NSWindowStyleMaskNonactivatingPanel
+                                                      backing:NSBackingStoreBuffered
+                                                        defer:NO];
+      // 与浮窗/遮罩同层（screenSaver）：全屏应用之上也能垂下来
+      [g_descendPanel setLevel:CGWindowLevelForKey(kCGScreenSaverWindowLevelKey)];
+      [g_descendPanel setOpaque:NO];
+      [g_descendPanel setBackgroundColor:[NSColor clearColor]];
+      [g_descendPanel setHasShadow:NO];
+      [g_descendPanel setIgnoresMouseEvents:YES];    // 纯视觉信号，点击全部穿透
+      [g_descendPanel setCollectionBehavior:NSWindowCollectionBehaviorCanJoinAllSpaces |
+                                            NSWindowCollectionBehaviorFullScreenAuxiliary |
+                                            NSWindowCollectionBehaviorStationary |
+                                            NSWindowCollectionBehaviorIgnoresCycle];
+      g_descendView = [[KMEDescendView alloc] initWithFrame:frame];
+      [g_descendView setAutoresizingMask:NSViewMinYMargin];  // 顶边锚定（setFrame 不缩放内容）
+      [g_descendPanel setContentView:g_descendView];
+    }
+    if (g_descendTimer) { [g_descendTimer invalidate]; g_descendTimer = nil; }
+    g_descendHold = hold_seconds;
+    g_descendView.line1 = l1;
+    g_descendView.line2 = l2;
+    [g_descendView.robot setMasterState:(state == 4 ? 2 : state)];  // 提醒姿势
+    [g_descendView.robot setNeedsDisplay:YES];
+    // 位置：左对齐并顶对齐主浮窗——机器人「家」(homeX=16) 与浮窗内机器人屏幕重合，
+    // 离窗/归位才不会瞬移穿帮。绳从浮窗顶部垂下，气泡向右展开（夹在屏内）。
+    NSRect pf = g_panel.frame;
+    NSScreen *screen = [NSScreen mainScreen];
+    for (NSScreen *s in [NSScreen screens]) {
+      if (NSPointInRect(pf.origin, s.frame)) { screen = s; break; }
+    }
+    CGFloat x = pf.origin.x;   // 左对齐：homeX 与浮窗机器人重合
+    x = fmax(screen.frame.origin.x + 8.0,
+             fmin(x, screen.frame.origin.x + screen.frame.size.width - kWinW - 8.0));
+    CGFloat top = pf.origin.y + pf.size.height;
+    [g_descendPanel setFrame:NSMakeRect(x, top - kWinH, kWinW, kWinH) display:NO];
+    [g_descendPanel orderFrontRegardless];
+    g_descendStart = [[NSDate date] timeIntervalSinceReferenceDate];
+    g_descendPhase = 0;
+    [g_descendView layoutRobotX:g_descendView.homeX
+                              y:(kWinH - 10.0 - 34.0)
+                          shown:NO rope:0 bubble:NO];
+    g_descendTimer = [NSTimer timerWithTimeInterval:1.0 / 60.0
+                                             target:[KMEActionTarget shared]
+                                           selector:@selector(descendTick)
+                                           userInfo:nil
+                                            repeats:YES];
+    [[NSRunLoop mainRunLoop] addTimer:g_descendTimer forMode:NSRunLoopCommonModes];
+  });
+}
+
+void kme_float_robot_cancel(void) {
+  dispatch_async(dispatch_get_main_queue(), ^{
+    if (g_descendTimer) { [g_descendTimer invalidate]; g_descendTimer = nil; }
+    if (g_descendPanel.isVisible) [g_descendPanel orderOut:nil];
+    KMESetRobotAway(NO);   // 机器人无论爬到哪都立刻「瞬移回家」
   });
 }
 

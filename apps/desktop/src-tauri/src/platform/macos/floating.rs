@@ -37,6 +37,13 @@ unsafe extern "C" {
     fn kme_float_set_count(count: i32);
     fn kme_float_set_rest_count(count: i32);
     fn kme_aux_window(ns_window: *mut std::ffi::c_void);
+    fn kme_float_robot_descend(
+        hold_seconds: f64,
+        state: i32,
+        line1: *const std::ffi::c_char,
+        line2: *const std::ffi::c_char,
+    );
+    fn kme_float_robot_cancel();
 }
 
 /// 按钮回调需要 AppHandle；setup 时存入，回调（主线程）里取用。
@@ -255,6 +262,19 @@ pub fn set_count(count: i32) {
 /// 今日休息数（展开态数据格）
 pub fn set_rest_count(count: i32) {
     unsafe { kme_float_set_rest_count(count) };
+}
+
+/// 机器人抓绳垂下提醒（休息预告增强）：垂到屏幕内容区悬停 hold 秒后爬回。
+/// 纯视觉信号——垂降窗 ignoresMouseEvents，不抢焦点不挡点击。
+pub fn robot_descend(hold: f64, state: i32, line1: &str, line2: &str) {
+    let l1 = CString::new(line1).unwrap_or_default();
+    let l2 = CString::new(line2).unwrap_or_default();
+    unsafe { kme_float_robot_descend(hold, state, l1.as_ptr(), l2.as_ptr()) };
+}
+
+/// 取消垂降（遮罩弹出/浮窗关闭时调用），机器人立即收回。
+pub fn robot_cancel() {
+    unsafe { kme_float_robot_cancel() };
 }
 
 /// 把遮罩 webview 窗口调成「全屏辅助覆盖窗」（screenSaver 层级 + 跨 Space）。

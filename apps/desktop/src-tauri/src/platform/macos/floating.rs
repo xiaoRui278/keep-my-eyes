@@ -4,7 +4,7 @@
 //!
 //! 状态语义权威在 panel-core（纯函数 + 单测）：这里持运行时，每次推送前
 //! 用纯函数决策；原生只渲染收到的状态与文案，不再自带映射表。
-//! 提醒态（该眨眼了/该休息了）的 6 秒回落由 `alert_tick()`（1s 节拍驱动）负责，
+//! 提醒态（该眨眼了/该休息了）的 6 秒回落由 `alert_tick()`（deadline 定时器到点驱动）负责，
 //! 替代原生 drawRect 自管计时——「文案卡住不回落」的根治。
 
 use std::ffi::CString;
@@ -141,12 +141,14 @@ pub fn pop(title: &str, detail: &str) {
 pub fn pop_with_state(title: &str, detail: &str, state: i32) {
     let Some(s) = PanelStatus::from_i32(state) else { return };
     let now = now_ms();
+    let mut alert_registered = false;
     {
         let mut rt = RUNTIME.lock().unwrap();
         match classify_status(s) {
             StatusCommand::StartAlert(_) => {
                 rt.current = s;
                 rt.alert_until = Some(now + ALERT_DURATION_MS);
+                alert_registered = true;
             }
             StatusCommand::SetBase(_) => {
                 rt.current = s;
@@ -154,6 +156,11 @@ pub fn pop_with_state(title: &str, detail: &str, state: i32) {
                 rt.alert_until = None;
             }
         }
+    }
+    // 提醒回落由 deadline 单定时器驱动：注册了新提醒必须唤醒它重算计划，
+    // 否则完全空闲挂起中的定时器永远不知道 6s 后要回落
+    if alert_registered {
+        crate::poke_deadline_timer();
     }
     let title = CString::new(title).unwrap_or_default();
     let detail = CString::new(detail).unwrap_or_default();
@@ -192,13 +199,29 @@ pub fn set_state(state: i32) {
             }
         }
     };
+    // 新提醒注册 → 唤醒 deadline 定时器重算回落时刻（同 pop_with_state）
+    if matches!(push, Some(s) if s.is_alert()) {
+        crate::poke_deadline_timer();
+    }
     if let Some(s) = push {
         push_status(s);
     }
 }
 
-/// 1s 节拍调用：提醒态到期 → 回落基态并推送。
+/// 当前提醒态的到期时刻（无进行中的提醒返回 None）。
+/// 供 deadline 单定时器并入唤醒计划：提醒回落不再依赖 1s 轮询，
+/// 而是精确睡到 alert_until 醒来执行 alert_tick()。
+pub fn next_alert_deadline() -> Option<u64> {
+    let rt = RUNTIME.lock().unwrap();
+    match rt.alert_until {
+        Some(t) if rt.current.is_alert() => Some(t),
+        _ => None,
+    }
+}
+
+/// 定时器到点调用：提醒态到期 → 回落基态并推送。
 /// 纯判定逻辑来自 panel-core::effective_status 的同一规则（回归测试覆盖）。
+/// （deadline 单定时器模式下在精确到点时调用；提前醒来调用无害）
 pub fn alert_tick() {
     let push: Option<PanelStatus> = {
         let mut rt = RUNTIME.lock().unwrap();

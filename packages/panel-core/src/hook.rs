@@ -5,7 +5,7 @@
 //! intake 归一化，再由状态机决策——外部世界只产生「事件」，不直接改状态。
 //!
 //! 本模块落地同一纪律：`ScheduleCore` 是纯数据状态，`HookEvent` 是所有
-//! 入站事件（前端命令、托盘、浮窗按钮、1s tick、免打扰查询结果）的唯一
+//! 入站事件（前端命令、托盘、浮窗按钮、deadline 定时器、免打扰查询结果）的唯一
 //! 语言，`apply()` 是唯一的决策点，副作用以 `Effect` 列表返回、由运行时
 //! 在锁外执行。
 //!
@@ -15,11 +15,16 @@
 //! bug 的共同根因就是多入口各写各的守卫。现在守卫只存在于 `apply()`
 //! 一处，纯函数可单测覆盖。
 //!
+//! 驱动模型为 deadline 单定时器（借鉴第 3 项）：`next_deadline()` 纯函数
+//! 给出下一次必须醒来的时刻，定时器睡到那一刻发 `HookEvent::Deadline`，
+//! 状态被任何事件修改时由运行时 notify 立即重算——取代 1s 轮询。
+//!
 //! 运行时契约（lib.rs::intake）：
 //! - 锁内：`apply(&mut core, event, now)` → 拿到 `Vec<Effect>`；
 //! - 锁外：按 Effect 执行 emit / 建窗 / 平台查询 / FFI / 日志；
 //! - 平台查询结果以 `HookEvent::DndResolved` **再次进入同一入口**，
-//!   与 CodeIsland 的 hook→intake 回路同构。
+//!   与 CodeIsland 的 hook→intake 回路同构；
+//! - 每次 intake 后 notify 定时器（状态可能已变，需重算唤醒计划）。
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -129,8 +134,10 @@ impl ScheduleCore {
 /// 入站事件：外部世界与排程状态机对话的唯一语言。
 #[derive(Debug, Clone)]
 pub enum HookEvent {
-    /// 1s 节拍：暂停到期、看门狗、休息预告、到点派发全在这一个事件里
-    Tick,
+    /// deadline 单定时器唤醒：到点判定（暂停到期/看门狗/休息预告/弹遮罩）
+    /// 全在这一个事件里。定时器由 next_deadline() 的唤醒计划驱动，
+    /// 状态被任何事件修改时通过 notify 立即重算——不再 1s 轮询。
+    Deadline,
     /// 免打扰平台查询结果回流（再次进入 intake 的回路事件）
     DndResolved {
         /// 前台应用名（emit dnd-suppressed 负载用）
@@ -245,12 +252,82 @@ pub fn tray_text(core: &ScheduleCore, now: u64) -> String {
     }
 }
 
+/// deadline 单定时器的唤醒计划（纯函数）：给定状态与当前时刻，
+/// 算出下一次「必须醒来」的时刻。
+///
+/// 此前是 1s 轮询 tick：每秒醒来逐项检查（2026-12-16 CodeIsland 借鉴第 3 项
+/// 改为 deadline 驱动）。候选截止精确到各自的语义边界：
+/// - 遮罩看门狗：shown_at + 10s（未握手）/ +180s（已握手）；
+/// - 休息预告：next_at − 30s（未预告过时）；
+/// - 到点：next_at；
+/// - 暂停到期：paused_until（u64::MAX 视为无限期，不参与）；
+/// - 免打扰查询在途：1s 兜底轮询（正常运行时 DndResolved 会先回流）；
+/// - 托盘倒计时刷新：now + 30s 上限（文本按分钟变化，仅倒计时可见时）。
+///
+/// 返回 None = 完全空闲（提醒无限期停用、无遮罩、无倒计时）——定时器挂起，
+/// 由运行时在 intake 后 notify 唤醒重算，真正零轮询。
+pub fn next_deadline(core: &ScheduleCore, now: u64) -> Option<u64> {
+    let mut candidates: Vec<u64> = Vec::new();
+
+    if core.overlay_open {
+        match core.overlay_shown_at {
+            None => candidates.push(now), // 异常态：立即让看门狗复位
+            Some(shown_at) => {
+                let limit = if core.overlay_confirmed {
+                    shown_at + 180_000
+                } else {
+                    shown_at + 10_000
+                };
+                candidates.push(limit);
+            }
+        }
+    }
+
+    if let Some(t) = core.next_at {
+        if !core.dnd_in_flight {
+            // 预告点若已过（到点 30s 内），立即醒来补发预告
+            if core.pre_notice_enabled && !core.approach_notified {
+                candidates.push(t.saturating_sub(30_000).max(now));
+            }
+            candidates.push(t);
+        }
+        // 查询在途时屏蔽到点候选：next_at 已过期，参与 min 会引发空转自旋，
+        // 结果反正由 DndResolved 回流决策
+    }
+
+    if let Some(p) = core.paused_until {
+        if p != u64::MAX {
+            candidates.push(p);
+        }
+    }
+
+    if core.dnd_in_flight {
+        // 查询在途：1s 兜底轮询，防止查询线程异常挂起后 deadline 失联
+        candidates.push(now + 1_000);
+    }
+
+    // 倒计时可见时兜底刷新托盘文案（按分钟变化，30s 上限足够）
+    if core.next_at.is_some() && core.paused_until.is_none() && !core.overlay_open {
+        candidates.push(now + 30_000);
+    }
+
+    if candidates.is_empty() {
+        // 已暂停（含无限期停用）：无事可做 → 挂起等待 notify
+        if core.paused_until.is_some() {
+            return None;
+        }
+        // next_at 缺失且未暂停：Deadline 事件会让 reducer 就地重排
+        return Some(now);
+    }
+    Some(candidates.into_iter().min().unwrap())
+}
+
 /// ⚠️ 唯一决策点：所有事件都从这里过，守卫只写在这一处。
 ///
 /// 返回需要执行的副作用列表；调用方（运行时）在锁外执行它们。
 pub fn apply(core: &mut ScheduleCore, event: HookEvent, now: u64) -> Vec<Effect> {
     match event {
-        HookEvent::Tick => on_tick(core, now),
+        HookEvent::Deadline => on_deadline(core, now),
         HookEvent::DndResolved { app, suppress } => on_dnd_resolved(core, now, app, suppress),
         HookEvent::IntervalChanged(minutes) => {
             core.interval_min = minutes.max(1);
@@ -363,7 +440,7 @@ fn show_overlay_now(core: &mut ScheduleCore, now: u64) -> Vec<Effect> {
     ]
 }
 
-fn on_tick(core: &mut ScheduleCore, now: u64) -> Vec<Effect> {
+fn on_deadline(core: &mut ScheduleCore, now: u64) -> Vec<Effect> {
     let mut fx = Vec::new();
 
     // 暂停到期自动恢复（u64::MAX = 无限期停用，永不到期）
@@ -548,13 +625,13 @@ mod tests {
     fn tick_due_with_dnd_emits_query_once() {
         let now = 1_000_000;
         let mut c = core_with_next(now);
-        let fx = apply(&mut c, HookEvent::Tick, now);
+        let fx = apply(&mut c, HookEvent::Deadline, now);
         assert!(fx.contains(&Effect::QueryDnd));
         assert!(c.dnd_in_flight);
         assert!(!c.overlay_open);
         assert!(c.next_at.is_some()); // 仍需 DndResolved 复验，未清空
         // 查询在途：后续 Tick 不得再次派发查询
-        let fx = apply(&mut c, HookEvent::Tick, now);
+        let fx = apply(&mut c, HookEvent::Deadline, now);
         assert!(fx.is_empty());
     }
 
@@ -564,7 +641,7 @@ mod tests {
         let now = 1_000_000;
         let mut c = core_with_next(now);
         c.dnd_enabled = false;
-        let fx = apply(&mut c, HookEvent::Tick, now);
+        let fx = apply(&mut c, HookEvent::Deadline, now);
         assert!(fx.contains(&Effect::ShowOverlay));
         assert!(fx.contains(&Effect::PanelSetState(PanelStatus::Resting)));
         assert!(c.overlay_open);
@@ -577,7 +654,7 @@ mod tests {
     fn dnd_resolved_clear_shows_and_revalidates() {
         let now = 1_000_000;
         let mut c = core_with_next(now);
-        apply(&mut c, HookEvent::Tick, now); // QueryDnd
+        apply(&mut c, HookEvent::Deadline, now); // QueryDnd
         let fx = apply(
             &mut c,
             HookEvent::DndResolved { app: "WeChat".into(), suppress: None },
@@ -588,7 +665,7 @@ mod tests {
 
         // 等待期间用户点了暂停 → 回流结果必须被复验拦下
         let mut c2 = core_with_next(now);
-        apply(&mut c2, HookEvent::Tick, now);
+        apply(&mut c2, HookEvent::Deadline, now);
         apply(&mut c2, HookEvent::Pause(5), now);
         let fx = apply(
             &mut c2,
@@ -604,7 +681,7 @@ mod tests {
     fn dnd_suppressed_records_once_but_postpones_every_time() {
         let now = 1_000_000;
         let mut c = core_with_next(now);
-        apply(&mut c, HookEvent::Tick, now);
+        apply(&mut c, HookEvent::Deadline, now);
         let fx = apply(
             &mut c,
             HookEvent::DndResolved { app: "IDE".into(), suppress: Some(SuppressionReason::Mic) },
@@ -618,7 +695,7 @@ mod tests {
         assert!(c.postponed_once);
 
         // 新一轮到点再次被抑制：不再重复记录（防刷屏），仍顺延
-        apply(&mut c, HookEvent::Tick, now + MIN);
+        apply(&mut c, HookEvent::Deadline, now + MIN);
         let fx = apply(
             &mut c,
             HookEvent::DndResolved { app: "IDE".into(), suppress: Some(SuppressionReason::Idle) },
@@ -669,10 +746,10 @@ mod tests {
         c.overlay_open = true;
         c.overlay_shown_at = Some(now);
         // 9s：正常休息中，不干预
-        let fx = apply(&mut c, HookEvent::Tick, now + 9_000);
+        let fx = apply(&mut c, HookEvent::Deadline, now + 9_000);
         assert!(fx.is_empty());
         // 10s：卡死判定，回滚 + 1 分钟后重试
-        let fx = apply(&mut c, HookEvent::Tick, now + 10_001);
+        let fx = apply(&mut c, HookEvent::Deadline, now + 10_001);
         assert!(fx.contains(&Effect::EmitSchedule));
         assert!(!c.overlay_open);
         assert_eq!(c.next_at, Some(now + 10_001 + MIN));
@@ -686,9 +763,9 @@ mod tests {
         c.overlay_open = true;
         c.overlay_shown_at = Some(now);
         c.overlay_confirmed = true;
-        let fx = apply(&mut c, HookEvent::Tick, now + 60_000);
+        let fx = apply(&mut c, HookEvent::Deadline, now + 60_000);
         assert!(fx.is_empty()); // 正常：用户长按确认久坐中
-        let fx = apply(&mut c, HookEvent::Tick, now + 180_001);
+        let fx = apply(&mut c, HookEvent::Deadline, now + 180_001);
         assert!(fx.contains(&Effect::EmitSchedule));
         assert!(!c.overlay_open);
     }
@@ -699,7 +776,7 @@ mod tests {
         let now = 1_000_000;
         let mut c = ScheduleCore::default();
         c.overlay_open = true;
-        let fx = apply(&mut c, HookEvent::Tick, now);
+        let fx = apply(&mut c, HookEvent::Deadline, now);
         assert!(fx.contains(&Effect::EmitSchedule));
         assert!(!c.overlay_open);
     }
@@ -710,18 +787,18 @@ mod tests {
         let now = 1_000_000;
         let mut c = ScheduleCore::default();
         c.next_at = Some(now + 20_000);
-        let fx = apply(&mut c, HookEvent::Tick, now);
+        let fx = apply(&mut c, HookEvent::Deadline, now);
         assert!(fx.contains(&Effect::EmitRestApproaching { next_at: now + 20_000 }));
         assert!(fx.contains(&Effect::PanelPopRestApproach));
         assert!(c.approach_notified);
         // 第二个 Tick：不重复预告
-        let fx = apply(&mut c, HookEvent::Tick, now + 1);
+        let fx = apply(&mut c, HookEvent::Deadline, now + 1);
         assert!(fx.iter().all(|e| !matches!(e, Effect::EmitRestApproaching { .. })));
         // 预告开关关闭则完全不发
         let mut c2 = ScheduleCore::default();
         c2.pre_notice_enabled = false;
         c2.next_at = Some(now + 10_000);
-        let fx = apply(&mut c2, HookEvent::Tick, now);
+        let fx = apply(&mut c2, HookEvent::Deadline, now);
         assert!(fx.iter().all(|e| !matches!(e, Effect::EmitRestApproaching { .. })));
     }
 
@@ -733,7 +810,7 @@ mod tests {
         c.next_at = Some(now);
         apply(&mut c, HookEvent::Pause(1), now);
         assert_eq!(c.next_at, None);
-        let fx = apply(&mut c, HookEvent::Tick, now + 2 * MIN);
+        let fx = apply(&mut c, HookEvent::Deadline, now + 2 * MIN);
         // 暂停到期：自动恢复 + 重排，但不弹遮罩
         assert!(fx.contains(&Effect::EmitSchedule));
         assert!(!c.overlay_open);
@@ -744,7 +821,7 @@ mod tests {
         let mut c2 = ScheduleCore::default();
         apply(&mut c2, HookEvent::SetRemindersEnabled(false), now);
         assert_eq!(c2.paused_until, Some(u64::MAX));
-        let fx = apply(&mut c2, HookEvent::Tick, now + 3_600_000);
+        let fx = apply(&mut c2, HookEvent::Deadline, now + 3_600_000);
         assert!(fx.is_empty());
     }
 
@@ -875,5 +952,92 @@ mod tests {
         // 遮罩结束后按新间隔重排
         apply(&mut c, HookEvent::OverlayDone { completed: true }, now);
         assert_eq!(c.next_at, Some(now + 25 * MIN));
+    }
+
+    /// ---- next_deadline：deadline 单定时器的唤醒计划 ----
+
+    /// 正常倒计时：最近截止是托盘刷新上限 30s（到点/预告点都还远）。
+    #[test]
+    fn next_deadline_countdown_capped_by_tray_refresh() {
+        let now = 1_000_000;
+        let mut c = ScheduleCore::default();
+        c.next_at = Some(now + 20 * MIN);
+        assert_eq!(next_deadline(&c, now), Some(now + 30_000));
+    }
+
+    /// 预告点进入 30s 窗口：必须在预告点醒来，不能被托盘上限拖延。
+    #[test]
+    fn next_deadline_wakes_at_pre_notice_point() {
+        let now = 1_000_000;
+        let mut c = ScheduleCore::default();
+        c.next_at = Some(now + 45 * 1000);
+        // 预告点 = now + 15s，早于 30s 托盘上限
+        assert_eq!(next_deadline(&c, now), Some(now + 15_000));
+        // 预告点已过（到点 30s 内）：立即醒来补发
+        let mut c2 = ScheduleCore::default();
+        c2.next_at = Some(now + 10 * 1000);
+        assert_eq!(next_deadline(&c2, now), Some(now));
+        // 已预告过：只需到点醒来
+        c2.approach_notified = true;
+        assert_eq!(next_deadline(&c2, now), Some(now + 10 * 1000));
+    }
+
+    /// 到点与看门狗边界精确到语义时刻。
+    #[test]
+    fn next_deadline_exact_boundaries() {
+        let now = 1_000_000;
+        // 到点
+        let mut c = ScheduleCore::default();
+        c.next_at = Some(now + 5_000);
+        c.pre_notice_enabled = false;
+        assert_eq!(next_deadline(&c, now), Some(now + 5_000));
+        // 看门狗：未握手 10s
+        let mut c2 = ScheduleCore::default();
+        c2.overlay_open = true;
+        c2.overlay_shown_at = Some(now);
+        assert_eq!(next_deadline(&c2, now), Some(now + 10_000));
+        // 已握手 180s
+        c2.overlay_confirmed = true;
+        assert_eq!(next_deadline(&c2, now), Some(now + 180_000));
+        // overlay_open 却无 shown_at：立即醒来复位
+        let mut c3 = ScheduleCore::default();
+        c3.overlay_open = true;
+        assert_eq!(next_deadline(&c3, now), Some(now));
+    }
+
+    /// 暂停：有限到期参与计划；无限期停用 + 无其他活动 → 挂起（None）。
+    #[test]
+    fn next_deadline_pause_and_idle() {
+        let now = 1_000_000;
+        let mut c = ScheduleCore::default();
+        apply(&mut c, HookEvent::Pause(5), now);
+        assert_eq!(next_deadline(&c, now), Some(now + 5 * MIN));
+        // 无限期停用：完全空闲 → None（真正零轮询挂起）
+        let mut c2 = ScheduleCore::default();
+        apply(&mut c2, HookEvent::SetRemindersEnabled(false), now);
+        assert_eq!(next_deadline(&c2, now), None);
+        // 停用但遮罩开着：仍要看门狗
+        let mut c3 = c2.clone();
+        c3.overlay_open = true;
+        c3.overlay_shown_at = Some(now);
+        assert_eq!(next_deadline(&c3, now), Some(now + 10_000));
+    }
+
+    /// 免打扰查询在途：1s 兜底轮询，防止查询挂起后 deadline 失联。
+    #[test]
+    fn next_deadline_dnd_in_flight_polls_1s() {
+        let now = 1_000_000;
+        let mut c = ScheduleCore::default();
+        c.next_at = Some(now);
+        apply(&mut c, HookEvent::Deadline, now); // QueryDnd，dnd_in_flight=true
+        assert_eq!(next_deadline(&c, now), Some(now + 1_000));
+    }
+
+    /// next_at 缺失且无其他活动：立即醒来让 reducer 就地重排。
+    #[test]
+    fn next_deadline_missing_next_at_wakes_immediately() {
+        let now = 1_000_000;
+        let c = ScheduleCore::default();
+        assert_eq!(next_deadline(&c, now), Some(now));
     }
 }

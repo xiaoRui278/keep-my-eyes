@@ -1,4 +1,4 @@
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 mod platform;
@@ -68,6 +68,17 @@ struct SchedulePayload {
     paused_until: Option<u64>,
 }
 
+/// deadline 定时器的重排通知：任何事件处理完后 poke 一次，定时器立刻
+/// 重算下一截止时刻（sleep 不可被事件改写，只能唤醒重算；notify_one
+/// 在无等待者时会存票，事件先于入睡到达也不会丢）。
+static DEADLINE_NOTIFY: OnceLock<tokio::sync::Notify> = OnceLock::new();
+
+fn poke_deadline_timer() {
+    if let Some(n) = DEADLINE_NOTIFY.get() {
+        n.notify_one();
+    }
+}
+
 /// 单一入口：锁内决策（纯函数），锁外执行副作用。
 /// 锁纪律沿用旧 tick_due_phase 的教训（2026-12-15 案例：tick 持锁调平台查询
 /// 被卡死 → 状态锁永久占用）：apply() 只碰纯数据，绝不持锁等平台。
@@ -91,6 +102,8 @@ fn intake(app: &AppHandle, event: HookEvent) {
     for effect in effects.drain(..) {
         exec_effect(app, effect, &sched, &dnd_snap);
     }
+    // 状态可能已变：唤醒 deadline 定时器重算下一截止时刻
+    poke_deadline_timer();
 }
 
 fn exec_effect(
@@ -186,6 +199,19 @@ fn query_dnd_and_resolve(app: &AppHandle, snap: Option<(bool, Vec<String>)>) {
         }
     }
     intake(app, HookEvent::DndResolved { app: fg_app, suppress });
+}
+
+/// 排程截止时刻 + 浮窗提醒回落时刻合并后的下一唤醒点。
+/// 浮窗 6s 提醒回落不能被托盘刷新上限等拖延，故精确并入同一计划。
+fn merged_deadline(core: &ScheduleCore, now: u64) -> Option<u64> {
+    let dl = hook::next_deadline(core, now);
+    #[cfg(target_os = "macos")]
+    return match platform::floating::next_alert_deadline() {
+        Some(t) => Some(dl.map_or(t, |d: u64| d.min(t))),
+        None => dl,
+    };
+    #[cfg(not(target_os = "macos"))]
+    dl
 }
 
 /// 为每个目标显示器确保存在 overlay 窗口（预建常驻隐藏，保证即时弹出）；
@@ -656,39 +682,55 @@ pub fn run() {
                 })
                 .build(app)?;
 
-            // 1s 节拍：浮窗提醒回落 + HookIntake Tick（暂停到期/看门狗/预告/到点）
-            //          + 托盘文案分钟级刷新
+            // deadline 单定时器（2026-12-16 CodeIsland 借鉴第 3 项）：
+            // 取代旧 1s 轮询。唤醒计划由 panel-core::hook::next_deadline 纯函数
+            // 给出（看门狗边界/预告点/到点/暂停到期/托盘刷新上限/浮窗提醒回落），
+            // 睡到最近截止精确醒来发 Deadline 事件进 intake；任何事件改变状态
+            // 后 intake 会 notify 唤醒重算——倒计时期从每秒 60 次唤醒降到每
+            // 30s 一次，完全空闲（停用+无遮罩+无提醒）时零轮询挂起。
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
+                let notify = DEADLINE_NOTIFY.get_or_init(tokio::sync::Notify::new);
                 let mut last_tray_text = String::new();
-                let mut tick_count: u64 = 0;
                 loop {
-                    tokio::time::sleep(Duration::from_secs(1)).await;
-                    // 浮窗提醒态到期回落（panel-core 纯函数语义，独立于排程锁）
+                    // 浮窗提醒态到期回落（panel-core 纯函数语义；提前醒来调用无害）
                     #[cfg(target_os = "macos")]
                     platform::floating::alert_tick();
-                    tick_count += 1;
 
-                    // 托盘文案：锁内快照（含每 5s 的调度诊断日志）
-                    let text = {
+                    // 锁内快照：托盘文案 + 下一唤醒点
+                    let (deadline, text) = {
                         let state: State<Mutex<ScheduleCore>> = handle.state();
                         let core = state.lock().unwrap();
-                        if tick_count % 5 == 0 {
-                            eprintln!(
-                                "[kme:tick] next_at={:?} paused={:?} overlay_open={} interval={}min pre_notice={}",
-                                core.next_at, core.paused_until, core.overlay_open, core.interval_min, core.pre_notice_enabled
-                            );
-                        }
-                        hook::tray_text(&core, ScheduleCore::now_ms())
+                        let now = ScheduleCore::now_ms();
+                        (merged_deadline(&core, now), hook::tray_text(&core, now))
                     };
-
-                    // 一切排程决策走 HookIntake 单一入口
-                    intake(&handle, HookEvent::Tick);
 
                     if text != last_tray_text {
                         let handles = handle.state::<TrayHandles>();
                         let _ = handles.countdown.set_text(&text);
                         last_tray_text = text;
+                    }
+
+                    let Some(dl) = deadline else {
+                        // 完全空闲：挂起，状态一变即被 intake 的 poke 唤醒
+                        notify.notified().await;
+                        continue;
+                    };
+
+                    let wait_ms = dl.saturating_sub(ScheduleCore::now_ms());
+                    // 先注册通知兴趣再入睡：防错过「快照之后、入睡之前」到达的事件
+                    let mut notified = std::pin::pin!(notify.notified());
+                    notified.as_mut().enable();
+                    tokio::select! {
+                        _ = tokio::time::sleep(Duration::from_millis(wait_ms)) => {
+                            // 截止到达：判定（暂停到期/看门狗/预告/到点）在
+                            // apply() 一处，事件照常走 HookIntake
+                            eprintln!("[kme:deadline] reached {dl} after {wait_ms}ms");
+                            intake(&handle, HookEvent::Deadline);
+                        }
+                        _ = notified.as_mut() => {
+                            // 状态被外部事件修改（间隔/暂停/跳过/遮罩结束…）：重算唤醒计划
+                        }
                     }
                 }
             });

@@ -954,8 +954,8 @@ static void KMESetRobotAway(BOOL away) {
 /// 阶段：0 绳垂下 → 1 跑到绳边 → 2 抓绳下滑 → 3 悬停 → 4 爬回顶 → 5 跑回家 → 6 收绳
 static const double kRopeDownT = 0.9;   // 绳子缓缓垂下（机器人仍在窗内「看着」）
 static const double kRunOutT   = 0.9;   // 机器人从家横向跑到绳子边（带小跳）
-static const double kClimbDownT= 1.6;   // 抓绳缓缓下滑
-static const double kClimbUpT  = 1.4;   // 顺绳爬回顶部
+static const double kClimbDownT= 2.4;   // 抓绳缓缓下滑（下滑距离 +50%，同比延长保持节奏）
+static const double kClimbUpT  = 2.1;   // 顺绳爬回顶部
 static const double kRunHomeT  = 0.9;   // 从绳子边跑回悬浮窗
 static const double kRopeUpT   = 0.8;   // 绳子最后收起
 /// 摆动位移：仅在机器人挂绳期间（下滑/悬停/爬回）渐起渐收，首尾收敛到 0 防跳变。
@@ -1395,7 +1395,7 @@ static void KMEDescendTick(void) {
   CGFloat homeX = v.homeX;
   CGFloat robotSize = 34.0;
   CGFloat homeTop = v.bounds.size.height - 10.0 - robotSize;  // 家（窗顶下沿）
-  CGFloat ropeEndY = 30.0;                          // 绳末端距窗底 30pt（悬在内容区）
+  CGFloat ropeEndY = 24.0;                          // 绳末端距窗底 24pt（更长，垂进内容区更深）
   CGFloat ropeFull = v.bounds.size.height - ropeEndY;         // 绳满长（恒定）
   CGFloat dropBottom = ropeEndY + v.ropeExtra;      // 机器人悬停时底部 y（= 绳末端 + 44）
 #define LAYOUT(x_, y_, shown_, rope_, bubble_) \
@@ -1457,7 +1457,7 @@ void kme_float_robot_descend(double hold_seconds, int state, const char *line1, 
   NSString *l2 = line2 ? [NSString stringWithUTF8String:line2] : @"";
   dispatch_async(dispatch_get_main_queue(), ^{
     if (!g_panel || ![g_panel isVisible]) return;   // 浮窗未显示不垂降
-    const CGFloat kWinW = 248.0, kWinH = 290.0;  // 宽度容纳绳子+机器人+气泡完整展开
+    const CGFloat kWinW = 248.0, kWinH = 370.0;  // 加高窗身容纳更长的绳子 + 更低的悬停位
     if (!g_descendPanel) {
       NSRect frame = NSMakeRect(0, 0, kWinW, kWinH);
       g_descendPanel = [[NSPanel alloc] initWithContentRect:frame

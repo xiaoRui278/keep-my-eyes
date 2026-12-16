@@ -1,7 +1,7 @@
 // 护眼之伴 · 悬浮轻提醒（原生 NSPanel）
 //
 // 参考 CodeIsland (wxtsky/CodeIsland) 的关键机制：
-//  - NSPanel: .borderless + .nonactivatingPanel，级别置于菜单栏之上
+//  - NSPanel: .borderless + .nonactivatingPanel，级别 screenSaver（盖住全屏应用）
 //  - canBecomeKeyWindow = NO：不抢前台应用焦点
 //  - override constrainFrameRect：阻止 AppKit 把无边框窗口压到菜单栏以下（贴顶核心）
 //  - contentView acceptsFirstMouse = YES：首次点击即可交互/拖动
@@ -1057,11 +1057,18 @@ static void KMEBuildPanel(void) {
 
   NSRect frame = NSMakeRect(0, 0, KMEExpandedWidth(), kExpandedHeight);
   KMEFloatingPanel *panel = [[KMEFloatingPanel alloc] initWithContentRect:frame
-                                                                styleMask:NSWindowStyleMaskBorderless
+                                                                styleMask:NSWindowStyleMaskBorderless |
+                                                                          NSWindowStyleMaskNonactivatingPanel
                                                                   backing:NSBackingStoreBuffered
                                                                     defer:NO];
   [panel setFloatingPanel:YES];
-  [panel setLevel:CGWindowLevelForKey(kCGMainMenuWindowLevelKey) + 2];
+  // ⚠️ 层级必须用 screenSaver(1000)：现代 macOS 的全屏 Space 内容排在
+  // floating(3) / statusBar / mainMenu(25~26) 之上， regular 应用在这些
+  // 层级放浮窗会被任何全屏应用盖住（2026-12-16 案例：用户全屏看视频
+  // 浮窗消失）。CodeIsland 用 mainMenu+2 也盖得住，因为它是 accessory
+  // 应用（无 Dock 图标，分层规则宽松）；我们是有 Dock 图标的 regular
+  // 应用，只能靠层级硬压。DTS 建议：screenSaver 层级 + fullScreenAuxiliary。
+  [panel setLevel:CGWindowLevelForKey(kCGScreenSaverWindowLevelKey)];
   [panel setBackgroundColor:[NSColor clearColor]];
   [panel setOpaque:NO];
   [panel setHasShadow:YES];
@@ -1069,6 +1076,7 @@ static void KMEBuildPanel(void) {
   [panel setMovableByWindowBackground:NO];
   [panel setHidesOnDeactivate:NO];
   [panel setCollectionBehavior:NSWindowCollectionBehaviorCanJoinAllSpaces |
+                               NSWindowCollectionBehaviorCanJoinAllApplications |
                                NSWindowCollectionBehaviorFullScreenAuxiliary |
                                NSWindowCollectionBehaviorStationary |
                                NSWindowCollectionBehaviorIgnoresCycle];
@@ -1146,6 +1154,21 @@ void kme_float_hide(void) {
     g_collapseTimer = nil;
     [g_panel orderOut:nil];
     [[KMEFocusWatcher shared] stop];   // 隐藏时停掉轮询与通知，省电
+  });
+}
+
+/// 把 Tauri 遮罩窗口调成「全屏辅助覆盖窗」：screenSaver 层级 + 跨 Space。
+/// 与浮窗同一套道理（见 KMEBuildPanel 注释）：遮罩要在用户全屏看视频/开会
+/// 时也能盖上来，且 fullScreenAuxiliary 让 set_fullscreen 不再另开 Space。
+/// ns_window 是 Tauri 侧 webview 窗口的 NSWindow 指针，桥接为无主引用。
+void kme_aux_window(void *ns_window) {
+  if (!ns_window) return;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    NSWindow *w = (__bridge NSWindow *)ns_window;
+    [w setLevel:CGWindowLevelForKey(kCGScreenSaverWindowLevelKey)];
+    [w setCollectionBehavior:NSWindowCollectionBehaviorCanJoinAllSpaces |
+                             NSWindowCollectionBehaviorFullScreenAuxiliary |
+                             NSWindowCollectionBehaviorStationary];
   });
 }
 

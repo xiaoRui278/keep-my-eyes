@@ -245,6 +245,13 @@ fn sync_overlay_windows(
             monitor.size().width,
             monitor.size().height,
         )));
+        // 盖住全屏应用的关键：screenSaver 层级 + fullScreenAuxiliary 跨 Space。
+        // Tauri 的 set_always_on_top 只有 floating 级别，被全屏应用盖住；
+        // 窗口复用路径也要调（macOS 系统更新/显示器重配可能重置窗口属性）。
+        #[cfg(target_os = "macos")]
+        if let Ok(ptr) = win.ns_window() {
+            platform::floating::set_aux_window(ptr as usize);
+        }
         result.push(win);
     }
     // 销毁多余窗口（显示器减少或切 primary 模式）。
@@ -314,8 +321,11 @@ fn show_overlay(app: &AppHandle) -> Result<(), String> {
     let wins = sync_overlay_windows(app, &targets)?;
     for win in &wins {
         let _ = win.set_decorations(false);
-        let _ = win.set_always_on_top(true);
         let _ = win.show();
+        // 注意：不要调 set_always_on_top——它把层级重置回 floating(3)，
+        // 会覆盖 sync_overlay_windows 里 kme_aux_window 设的 screenSaver 层级。
+        // fullScreenAuxiliary 下 set_fullscreen 不再另开全屏 Space，
+        // 而是在当前 Space 内覆盖整屏（用户全屏看视频时遮罩照样能盖上来）。
         let _ = win.set_fullscreen(true);
     }
     if let Some(w) = wins.first() {

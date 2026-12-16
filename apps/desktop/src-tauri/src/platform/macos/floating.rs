@@ -36,6 +36,7 @@ unsafe extern "C" {
     fn kme_float_set_state_ex(state: i32, status_text: *const std::ffi::c_char);
     fn kme_float_set_count(count: i32);
     fn kme_float_set_rest_count(count: i32);
+    fn kme_aux_window(ns_window: *mut std::ffi::c_void);
 }
 
 /// 按钮回调需要 AppHandle；setup 时存入，回调（主线程）里取用。
@@ -254,4 +255,11 @@ pub fn set_count(count: i32) {
 /// 今日休息数（展开态数据格）
 pub fn set_rest_count(count: i32) {
     unsafe { kme_float_set_rest_count(count) };
+}
+
+/// 把遮罩 webview 窗口调成「全屏辅助覆盖窗」（screenSaver 层级 + 跨 Space）。
+/// Tauri 的 set_always_on_top 只有 floating(3) 级别，被任何全屏应用盖住；
+/// ns_window 由 Tauri 的 `WebviewWindow::ns_window()` 取得（NSWindow 指针）。
+pub fn set_aux_window(ns_window: usize) {
+    unsafe { kme_aux_window(ns_window as *mut std::ffi::c_void) };
 }

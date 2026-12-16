@@ -99,7 +99,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         working-directory: apps/desktop/src-tauri
         run: |
-          node -e "const fs=require('fs');const p='tauri.conf.json';const c=JSON.parse(fs.readFileSync(p,'utf8'));c.bundle.createUpdaterArtifacts=false;if(process.platform==='linux'){c.productName='KeepMyEyes';}fs.writeFileSync(p,JSON.stringify(c,null,2)+'\n');console.log('manual build config adjusted')"
+          node -e "const fs=require('fs');const p='tauri.conf.json';const c=JSON.parse(fs.readFileSync(p,'utf8'));c.bundle.createUpdaterArtifacts=false;c.productName='KeepMyEyes';fs.writeFileSync(p,JSON.stringify(c,null,2)+'\n');console.log('manual build config adjusted')"
 
       - name: Build (manual, no release)
         if: github.event_name == 'workflow_dispatch'
